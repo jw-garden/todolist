@@ -1,0 +1,10 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 내 데이터는 나만 읽고 쓴다. 로그인하지 않았거나 다른 사람의 uid 경로는 전부 거부된다.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

@@ -1,5 +1,5 @@
 /* 오프라인에서도 앱이 뜨도록 앱 셸을 캐시한다. 캐시 이름의 숫자를 올리면 갱신된다. */
-var CACHE = "todo-cache-v2";
+var CACHE = "todo-cache-v3";
 var ASSETS = [
   "./",
   "./index.html",
@@ -31,6 +31,9 @@ self.addEventListener("activate", function (e) {
 self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") return;
+
+  // Firebase SDK/인증/Firestore 통신은 서비스워커가 건드리지 않는다
+  if (new URL(req.url).origin !== self.location.origin) return;
 
   // 페이지 이동: 네트워크 우선, 실패하면 캐시된 index.html
   if (req.mode === "navigate") {
