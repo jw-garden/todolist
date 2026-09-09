@@ -167,6 +167,21 @@
   }
   .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
   .card-head h2 { margin: 0; font-size: 1.02rem; letter-spacing: -.01em; }
+  .card-head.collapsed { margin-bottom: 0; }
+  .fold {
+    display: flex; align-items: center; gap: 6px;
+    margin: -6px -8px; padding: 6px 8px;
+    border-radius: 10px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .fold:hover { background: var(--bg); }
+  .fold .chev {
+    font-size: .72rem;
+    color: var(--text-dim);
+    transition: transform .18s ease;
+  }
+  .fold[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+  @media (prefers-reduced-motion: reduce) { .fold .chev { transition: none; } }
   .badge {
     margin-left: auto;
     font-size: .78rem;
@@ -481,18 +496,24 @@
     </div>
 
     <section class="card">
-      <div class="card-head">
-        <h2 id="weeklyTitle">이번 주 할 일</h2>
+      <div class="card-head" id="weeklyHead">
+        <button type="button" class="fold" id="weeklyFold"
+                aria-expanded="true" aria-controls="weeklyBody">
+          <span class="chev" aria-hidden="true">▼</span>
+          <h2 id="weeklyTitle">이번 주 할 일</h2>
+        </button>
         <span class="badge" id="weeklyBadge">0개</span>
       </div>
-      <form class="add-row" id="weeklyForm">
-        <input id="weeklyInput" type="text" maxlength="120" autocomplete="off"
-               placeholder="예: 기획서 초안 쓰기" aria-label="주간 할 일 입력">
-        <button type="submit">추가</button>
-      </form>
-      <ul class="list" id="weeklyList"></ul>
-      <p class="empty" id="weeklyEmpty">아직 등록된 주간 할 일이 없어요.</p>
-      <p class="hint" id="weeklyHint">항목을 누르거나 ✎ 를 눌러 내용을 고칠 수 있어요.</p>
+      <div id="weeklyBody">
+        <form class="add-row" id="weeklyForm">
+          <input id="weeklyInput" type="text" maxlength="120" autocomplete="off"
+                 placeholder="예: 기획서 초안 쓰기" aria-label="주간 할 일 입력">
+          <button type="submit">추가</button>
+        </form>
+        <ul class="list" id="weeklyList"></ul>
+        <p class="empty" id="weeklyEmpty">아직 등록된 주간 할 일이 없어요.</p>
+        <p class="hint" id="weeklyHint">항목을 누르거나 ✎ 를 눌러 내용을 고칠 수 있어요.</p>
+      </div>
     </section>
 
     <section class="card">
@@ -609,6 +630,7 @@ const db = initializeFirestore(fbApp, {
   var DAY_NAMES = ["월", "화", "수", "목", "금", "토", "일"];
   var KEY = "weekly-todo-v2";
   var OLD_KEY = "weekly-todo-v1";
+  var FOLD_KEY = "weekly-todo-fold";
   var CHECK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="3.5,8.5 6.5,11.5 12.5,4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   /* ---------- 날짜 유틸 (모두 로컬 시간 기준) ---------- */
@@ -655,6 +677,14 @@ const db = initializeFirestore(fbApp, {
   var calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
   var selCal = iso(today);              // 달력에서 선택된 날짜
   var view = "week";
+  var weeklyOpen = loadWeeklyOpen();    // 주간 할 일 카드를 펼쳐 두었는지 (기기별로 기억)
+
+  function loadWeeklyOpen() {
+    try { return localStorage.getItem(FOLD_KEY) !== "0"; } catch (e) { return true; }
+  }
+  function saveWeeklyOpen() {
+    try { localStorage.setItem(FOLD_KEY, weeklyOpen ? "1" : "0"); } catch (e) {}
+  }
 
   function load() {
     var base = { version: 2, weekly: {}, days: {} };
@@ -709,6 +739,7 @@ const db = initializeFirestore(fbApp, {
   var el = {};
   ["segWeek","segCal","viewWeek","viewCal","prevWeek","nextWeek","thisWeek","weekLabel",
    "weeklyTitle","weeklyBadge","weeklyForm","weeklyInput","weeklyList","weeklyEmpty","weeklyHint",
+   "weeklyHead","weeklyFold","weeklyBody",
    "tabs","dailyList","dailyEmpty","dayBadge","openPicker",
    "prevMonth","nextMonth","thisMonth","monthLabel","calGrid","detailDate","detailBadge",
    "archList","archEmpty","gotoWeek",
@@ -958,6 +989,11 @@ const db = initializeFirestore(fbApp, {
   function renderWeekly() {
     var key = iso(weekStart);
     var list = state.weekly[key] || [];      // 렌더만으로 빈 항목을 만들지 않는다
+
+    el.weeklyBody.hidden = !weeklyOpen;
+    el.weeklyFold.setAttribute("aria-expanded", weeklyOpen ? "true" : "false");
+    el.weeklyHead.classList.toggle("collapsed", !weeklyOpen);
+
     el.weeklyList.innerHTML = "";
     list.forEach(function (task) {
       el.weeklyList.appendChild(makeItem(task, {
@@ -1215,6 +1251,12 @@ const db = initializeFirestore(fbApp, {
   /* ---------- 이벤트 ---------- */
   el.segWeek.addEventListener("click", function () { view = "week"; rerender(); });
   el.segCal.addEventListener("click", function () { view = "calendar"; rerender(); });
+
+  el.weeklyFold.addEventListener("click", function () {
+    weeklyOpen = !weeklyOpen;
+    saveWeeklyOpen();
+    renderWeekly();
+  });
 
   el.prevWeek.addEventListener("click", function () { weekStart = addDays(weekStart, -7); rerender(); });
   el.nextWeek.addEventListener("click", function () { weekStart = addDays(weekStart, 7); rerender(); });
