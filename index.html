@@ -113,6 +113,30 @@
   .linkbtn { color: var(--text-faint); font-size: .8rem; text-decoration: underline; padding: 2px; }
   .linkbtn:hover { color: var(--danger); }
   .acct-hint { margin: 8px 0 0; font-size: .76rem; color: var(--text-faint); }
+  .warn-box {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--text-dim);
+    font-size: .8rem;
+    line-height: 1.45;
+  }
+  .token-box {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .74rem;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+    overflow-wrap: anywhere;
+  }
+  .token-box:focus { border-color: var(--accent); }
 
   /* ---- 상단 뷰 전환 ---- */
   .seg {
@@ -435,6 +459,7 @@
       <div class="acct-on" id="acctOn" hidden>
         <span class="who" id="acctWho"></span>
         <span class="sync" id="syncText"></span>
+        <button type="button" class="linkbtn" id="widgetBtn">위젯 연결</button>
         <button type="button" class="linkbtn" id="signOutBtn">로그아웃</button>
       </div>
       <p class="acct-hint" id="acctHint">로그인하면 폰과 PC에서 같은 목록을 볼 수 있어요.</p>
@@ -509,6 +534,23 @@
       <p class="empty" id="archEmpty">이 날에는 기록된 할 일이 없어요.</p>
       <button class="goto" id="gotoWeek" hidden>이 날짜가 있는 주로 이동</button>
     </section>
+  </div>
+</div>
+
+<!-- 위젯 연결 토큰 시트 -->
+<div class="backdrop" id="tokenBack" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tokenTitle">
+    <div class="grip"></div>
+    <div class="sheet-head">
+      <h3 id="tokenTitle">위젯 연결 토큰</h3>
+      <button type="button" id="tokenClose">닫기</button>
+    </div>
+    <div class="sheet-scroll">
+      <p class="warn-box">이 값은 내 할 일 데이터에 접근할 수 있는 열쇠입니다. 다른 사람에게 보내거나 이 화면을 공유하지 마세요.</p>
+      <textarea id="tokenText" class="token-box" rows="4" readonly aria-label="위젯 연결 토큰"></textarea>
+      <button type="button" class="add-btn" id="tokenCopy">복사하기</button>
+      <p class="hint" id="tokenMsg">Scriptable 위젯을 처음 실행할 때 이 값을 붙여넣으면 됩니다.</p>
+    </div>
   </div>
 </div>
 
@@ -671,7 +713,8 @@ const db = initializeFirestore(fbApp, {
    "prevMonth","nextMonth","thisMonth","monthLabel","calGrid","detailDate","detailBadge",
    "archList","archEmpty","gotoWeek",
    "backdrop","sheetTitle","closeSheet","directForm","directInput","pickLabel","pickList",
-   "signInBtn","signOutBtn","acctOn","acctWho","syncText","acctHint"
+   "signInBtn","signOutBtn","acctOn","acctWho","syncText","acctHint",
+   "widgetBtn","tokenBack","tokenClose","tokenText","tokenCopy","tokenMsg"
   ].forEach(function (id) { el[id] = document.getElementById(id); });
 
   /* ---------- 클라우드 동기화 (Firestore) ---------- */
@@ -790,6 +833,7 @@ const db = initializeFirestore(fbApp, {
     el.signInBtn.hidden = false;
     el.acctOn.hidden = true;
     el.acctHint.hidden = false;
+    closeToken();
     setSync("", "");
     rerender();
   }
@@ -1143,6 +1187,11 @@ const db = initializeFirestore(fbApp, {
     el.backdrop.hidden = true;
     document.body.style.overflow = "";
   }
+  function closeToken() {
+    el.tokenBack.hidden = true;
+    el.tokenText.value = "";      // 토큰을 화면에 남겨두지 않는다
+    document.body.style.overflow = "";
+  }
 
   /* ---------- 전체 렌더 ---------- */
   function rerender() {
@@ -1224,7 +1273,35 @@ const db = initializeFirestore(fbApp, {
     if (e.target === el.backdrop) closeSheet();
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && !el.backdrop.hidden) closeSheet();
+    if (e.key !== "Escape") return;
+    if (!el.tokenBack.hidden) closeToken();
+    else if (!el.backdrop.hidden) closeSheet();
+  });
+
+  // 위젯(Scriptable)이 Firestore 를 읽으려면 갱신 토큰이 필요하다
+  el.widgetBtn.addEventListener("click", function () {
+    var u = auth.currentUser;
+    if (!u) return;
+    el.tokenText.value = u.refreshToken || "";
+    el.tokenMsg.textContent = "Scriptable 위젯을 처음 실행할 때 이 값을 붙여넣으면 됩니다.";
+    el.tokenBack.hidden = false;
+    document.body.style.overflow = "hidden";
+  });
+  el.tokenClose.addEventListener("click", closeToken);
+  el.tokenBack.addEventListener("click", function (e) {
+    if (e.target === el.tokenBack) closeToken();
+  });
+  el.tokenCopy.addEventListener("click", function () {
+    var v = el.tokenText.value;
+    if (!v) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(v).then(
+        function () { el.tokenMsg.textContent = "복사했습니다."; },
+        function () { el.tokenMsg.textContent = "복사에 실패했어요. 길게 눌러 직접 복사해 주세요."; }
+      );
+    } else {
+      el.tokenMsg.textContent = "길게 눌러 직접 복사해 주세요.";
+    }
   });
 
   el.signInBtn.addEventListener("click", doSignIn);
