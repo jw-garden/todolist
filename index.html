@@ -399,7 +399,7 @@
     </section>
 
     <section class="note">
-      <label for="noteText" id="noteLabel">오늘의 한 줄</label>
+      <label for="noteText" id="noteLabel">오늘의 묵상</label>
       <textarea id="noteText" rows="1" maxlength="500" placeholder="○○가 마음에 남았다. 왜냐하면…"></textarea>
     </section>
 
@@ -1538,7 +1538,7 @@ const db = initializeFirestore(fbApp, {
     });
   }
 
-  /* ---------- 한 줄 ---------- */
+  /* ---------- 묵상 ---------- */
   var noteKey = "", noteDirty = false, noteTimer = 0;
   function noteOf(key) { var n = (state.notes[key] || [])[0]; return n ? n.text : ""; }
   function saveNote() {
@@ -1565,7 +1565,7 @@ const db = initializeFirestore(fbApp, {
       noteKey = key;
       el.noteText.value = noteOf(key);
     } else if (!noteDirty && el.noteText.value.trim() !== noteOf(key)) el.noteText.value = noteOf(key);
-    el.noteLabel.textContent = (sameDay(current(), today) ? "오늘" : fmtMD(current())) + "의 한 줄";
+    el.noteLabel.textContent = (sameDay(current(), today) ? "오늘" : fmtMD(current())) + "의 묵상";
     fitNote();
   }
 
