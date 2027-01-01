@@ -189,11 +189,18 @@
   .plan .chip.full { background: var(--paper); color: var(--on-paper); }
 
   .note { margin-top: 16px; }
-  .note label { display: block; font-size: 16px; font-weight: 700; }
-  .note textarea {
-    display: block; width: 100%; min-height: 52px; padding: 12px 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0;
+  .note .head { justify-content: space-between; }
+  .note label { font-size: 16px; font-weight: 700; }
+  .note .saved { font-size: 14px; color: var(--dim); }
+  /* 같은 글을 숨겨서 겹쳐 두면 칸이 글 길이만큼 저절로 커진다. 스크립트로 높이를 줄였다 늘리면 쓰는 중에 화면이 위로 튄다 */
+  .grow { position: relative; }
+  .grow::after { display: block; content: attr(data-text) " "; visibility: hidden; white-space: pre-wrap; overflow-wrap: break-word; }
+  .grow::after, .note textarea {
+    box-sizing: border-box; width: 100%; min-height: 52px; margin: 0; padding: 12px 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0;
     background: transparent; color: inherit; font: 17px/1.6 "Gowun Batang", "AppleMyungjo", serif; resize: none; overflow: hidden;
   }
+  .note textarea { position: absolute; inset: 0; height: 100%; }
+  .grow::after { padding-right: 8px; }   /* 아이폰은 글 칸 안쪽에 여백이 조금 있어 줄이 먼저 바뀐다 */
   .note textarea::placeholder { color: var(--dim); opacity: 1; }
   .note textarea:focus { outline: none; border-bottom-color: var(--accent); }
 
@@ -399,8 +406,11 @@
     </section>
 
     <section class="note">
-      <label for="noteText" id="noteLabel">오늘의 묵상</label>
-      <textarea id="noteText" rows="1" maxlength="500" placeholder="○○가 마음에 남았다. 왜냐하면…"></textarea>
+      <div class="head">
+        <label for="noteText" id="noteLabel">오늘의 묵상</label>
+        <span class="saved" id="noteSaved" role="status"></span>
+      </div>
+      <div class="grow"><textarea id="noteText" rows="1" maxlength="500" placeholder="오늘 내게 주신 말씀"></textarea></div>
     </section>
 
     <section class="routines" id="routines" hidden>
@@ -604,7 +614,7 @@ const db = initializeFirestore(fbApp, {
    "dayTitle","goToday","viewCal","monthLabel","prevMonth","nextMonth","calGrid",
    "carry","carryTitle","carryAll","carryHide","carryList","dailyList",
    "weekly","weeklyTitle","weeklyEdit","weeklyChips","weeklyList","weeklyEmpty","weeklyForm","weeklyInput","weeklyCats","weeklyFold","weeklyBody","routines","routineList","routineEmpty","toast",
-   "bible","bibleWhere","bibleNext","bibleGo","apples","planFold","plan","noteLabel","noteText",
+   "bible","bibleWhere","bibleNext","bibleGo","apples","planFold","plan","noteLabel","noteSaved","noteText",
    "signInBtn","signOutBtn","acctOn","acctWho","syncText","acctHint",
    "widgetBtn","tokenBack","tokenClose","tokenText","tokenCopy","tokenMsg"
   ].forEach(function (id) { el[id] = document.getElementById(id); });
@@ -716,7 +726,8 @@ const db = initializeFirestore(fbApp, {
     if (meta.fromCache) setSync("오프라인", "warn");
     else if (meta.hasPendingWrites) setSync("저장 중…", "warn");
     else setSync("동기화됨", "ok");
-    requestRender();
+    if (kind === "notes") renderNote();    // 묵상을 쓰는 중에 저장될 때마다 화면 전체를 다시 그리지 않는다
+    else requestRender();
     if (!meta.fromCache && !meta.hasPendingWrites) makeRoutines();
   }
 
@@ -1555,14 +1566,14 @@ const db = initializeFirestore(fbApp, {
     // 로그인 여부를 알기 전에 저장하면 클라우드 내용에 덮이므로 잠시 기다린다
     if (!authKnown) { noteTimer = setTimeout(saveNote, 500); return; }
     noteDirty = false;
+    el.noteSaved.textContent = "자동 저장됨";
     if (text === noteOf(noteKey)) return;
     state.notes[noteKey] = text ? [{ id: "n", text: text }] : [];
     save();
     pushList("notes", noteKey, state.notes[noteKey]);
   }
   function fitNote() {
-    el.noteText.style.height = "auto";
-    el.noteText.style.height = el.noteText.scrollHeight + 2 + "px";
+    el.noteText.parentNode.setAttribute("data-text", el.noteText.value);
   }
   function renderNote() {
     var key = iso(current());
@@ -1570,6 +1581,7 @@ const db = initializeFirestore(fbApp, {
       saveNote();
       if (noteDirty) return;                 // 아직 저장하지 못한 글이 있으면 그 날짜를 그대로 둔다
       noteKey = key;
+      el.noteSaved.textContent = "";
       el.noteText.value = noteOf(key);
     } else if (!noteDirty && el.noteText.value.trim() !== noteOf(key)) el.noteText.value = noteOf(key);
     el.noteLabel.textContent = (sameDay(current(), today) ? "오늘" : fmtMD(current())) + "의 묵상";
@@ -1673,6 +1685,7 @@ const db = initializeFirestore(fbApp, {
 
   el.noteText.addEventListener("input", function () {
     noteDirty = true;
+    el.noteSaved.textContent = "";
     fitNote();
     clearTimeout(noteTimer);
     noteTimer = setTimeout(saveNote, 800);
@@ -1680,8 +1693,6 @@ const db = initializeFirestore(fbApp, {
   el.noteText.addEventListener("blur", saveNote);
   window.addEventListener("pagehide", saveNote);
   document.addEventListener("visibilitychange", function () { if (document.hidden) saveNote(); });
-  window.addEventListener("resize", fitNote);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNote);
 
   el.carryAll.addEventListener("click", function () { moveToToday(unfinished()); });
   el.carryHide.addEventListener("click", function () {
