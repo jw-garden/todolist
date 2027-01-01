@@ -1,5 +1,5 @@
 /* 오프라인에서도 앱이 뜨도록 앱 셸을 캐시한다. 캐시 이름의 숫자를 올리면 갱신된다. */
-var CACHE = "todo-cache-v5";
+var CACHE = "todo-cache-v6";
 var ASSETS = [
   "./",
   "./index.html",

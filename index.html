@@ -458,6 +458,54 @@
   .pick[disabled] .plus { color: var(--text-faint); }
   .pick .tag { margin-left: auto; flex: none; font-size: .76rem; color: var(--text-faint); }
 
+  /* ---- 못 끝낸 일 ---- */
+  .carry {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 11px;
+    background: var(--accent-soft);
+  }
+  .carry-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: .86rem; }
+  .carry-head strong { margin-right: auto; }
+  .carry-btn { padding: 4px 6px; color: var(--accent); font-size: .82rem; font-weight: 600; white-space: nowrap; }
+  .carry-btn:hover { text-decoration: underline; }
+  .carry-btn.dim { color: var(--text-dim); font-weight: 500; }
+  .carry-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 190px; overflow-y: auto; }
+  .carry-list li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; font-size: .9rem; }
+  .carry-list .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .carry-list .from { flex: none; font-size: .76rem; color: var(--text-dim); }
+
+  .tabs + .add-row { margin-top: 14px; }
+
+  /* ---- 넓은 화면(맥북): 두 칸으로 나란히 ---- */
+  @media (min-width: 820px) {
+    .wrap {
+      max-width: 1120px;
+      padding: 28px 28px 48px;
+      display: grid;
+      grid-template-columns: auto 220px minmax(0, 1fr);
+      align-items: center;
+      column-gap: 24px;
+    }
+    header { display: contents; }
+    header h1 { grid-column: 1; grid-row: 1; }
+    .seg { grid-column: 2; grid-row: 1; margin: 0; }
+    .acct { grid-column: 3; grid-row: 1; margin: 0; justify-self: end; text-align: right; }
+    .acct-on { justify-content: flex-end; }
+    .acct-hint { margin-top: 6px; }
+    #viewWeek, #viewCal {
+      grid-column: 1 / -1;
+      margin-top: 24px;
+      display: grid;
+      align-items: start;
+      column-gap: 20px;
+    }
+    #viewWeek { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    #viewCal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    #viewWeek > .nav, #viewCal > .nav { grid-column: 1 / -1; }
+    .card { padding: 22px 22px; }
+  }
+
   @media (min-width: 560px) {
     .backdrop { align-items: center; padding: 20px; }
     .sheet { border-radius: 18px; max-height: 78vh; padding: 18px 16px; }
@@ -518,13 +566,26 @@
 
     <section class="card">
       <div class="card-head">
-        <h2>요일별 할 일</h2>
+        <h2 id="dayTitle">요일별 할 일</h2>
         <span class="badge" id="dayBadge">0 / 0 완료</span>
       </div>
       <div class="tabs" id="tabs" role="tablist" aria-label="요일 선택"></div>
+      <form class="add-row" id="dailyForm">
+        <input id="dailyInput" type="text" maxlength="120" autocomplete="off"
+               placeholder="할 일을 적고 엔터" aria-label="이 날 할 일 입력">
+        <button type="submit">추가</button>
+      </form>
+      <div class="carry" id="carry" hidden>
+        <div class="carry-head">
+          <strong id="carryTitle"></strong>
+          <button type="button" class="carry-btn" id="carryAll">모두 오늘로 옮기기</button>
+          <button type="button" class="carry-btn dim" id="carryHide">오늘은 숨기기</button>
+        </div>
+        <ul class="carry-list" id="carryList"></ul>
+      </div>
       <ul class="list" id="dailyList"></ul>
       <p class="empty" id="dailyEmpty"></p>
-      <button class="add-btn" id="openPicker">＋ 할 일 추가</button>
+      <button class="add-btn" id="openPicker">주간 목록에서 가져오기</button>
     </section>
   </div>
 
@@ -584,11 +645,6 @@
       <button type="button" id="closeSheet">닫기</button>
     </div>
     <div class="sheet-scroll">
-      <form class="add-row" id="directForm">
-        <input id="directInput" type="text" maxlength="120" autocomplete="off"
-               placeholder="새 할 일 직접 입력" aria-label="새 할 일 직접 입력">
-        <button type="submit">추가</button>
-      </form>
       <p class="label" id="pickLabel">주간 목록에서 선택</p>
       <div id="pickList"></div>
     </div>
@@ -604,7 +660,7 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection as fbCollection, doc as fbDoc, setDoc as fbSetDoc,
-  deleteDoc as fbDeleteDoc, onSnapshot as fbOnSnapshot
+  deleteDoc as fbDeleteDoc, onSnapshot as fbOnSnapshot, arrayUnion as fbArrayUnion
 } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
 // 웹 API 키는 공개되어도 되는 식별자다. 실제 보호는 firestore.rules 의 보안 규칙이 한다.
@@ -631,6 +687,8 @@ const db = initializeFirestore(fbApp, {
   var KEY = "weekly-todo-v2";
   var OLD_KEY = "weekly-todo-v1";
   var FOLD_KEY = "weekly-todo-fold";
+  var CARRY_KEY = "weekly-todo-carry-hidden";   // "오늘은 숨기기"를 누른 날짜
+  var CARRY_DAYS = 7;                           // 못 끝낸 일을 며칠 전까지 찾아볼지
   var CHECK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="3.5,8.5 6.5,11.5 12.5,4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   /* ---------- 날짜 유틸 (모두 로컬 시간 기준) ---------- */
@@ -740,16 +798,19 @@ const db = initializeFirestore(fbApp, {
   ["segWeek","segCal","viewWeek","viewCal","prevWeek","nextWeek","thisWeek","weekLabel",
    "weeklyTitle","weeklyBadge","weeklyForm","weeklyInput","weeklyList","weeklyEmpty","weeklyHint",
    "weeklyHead","weeklyFold","weeklyBody",
-   "tabs","dailyList","dailyEmpty","dayBadge","openPicker",
+   "tabs","dayTitle","dailyForm","dailyInput","carry","carryTitle","carryAll","carryHide","carryList","dailyList","dailyEmpty","dayBadge","openPicker",
    "prevMonth","nextMonth","thisMonth","monthLabel","calGrid","detailDate","detailBadge",
    "archList","archEmpty","gotoWeek",
-   "backdrop","sheetTitle","closeSheet","directForm","directInput","pickLabel","pickList",
+   "backdrop","sheetTitle","closeSheet","pickLabel","pickList",
    "signInBtn","signOutBtn","acctOn","acctWho","syncText","acctHint",
    "widgetBtn","tokenBack","tokenClose","tokenText","tokenCopy","tokenMsg"
   ].forEach(function (id) { el[id] = document.getElementById(id); });
 
   /* ---------- 클라우드 동기화 (Firestore) ---------- */
   var userId = null;              // 로그인 전에는 null — 이때는 localStorage 만 쓴다
+  var authKnown = false;          // 로그인 여부가 확인됐는지 (앱을 막 켠 직후에는 false)
+  var earlyAdds = [];             // 확인되기 전에 적은 할 일 — 로그인된 상태로 밝혀지면 올린다
+  var gotSnap = {};               // 컬렉션별로 스냅샷을 한 번이라도 받았는지
   var unsubs = [];
   var seeded = {};                // 컬렉션별로 "서버 응답을 한 번 받았는지"
   var editing = false;            // 인라인 편집 중에는 스냅샷 갱신을 미룬다
@@ -782,6 +843,17 @@ const db = initializeFirestore(fbApp, {
     p.catch(function (e) { setSync("동기화 실패", "warn"); console.warn("[sync]", e); });
   }
 
+  // 추가는 목록 전체를 덮어쓰지 않고 항목만 얹는다 — 다른 기기에서 방금 적은 일을 지우지 않기 위해서다
+  function pushAdd(kind, id, task) {
+    if (!userId) {
+      if (!authKnown) earlyAdds.push({ kind: kind, id: id, task: task });
+      return;
+    }
+    fbSetDoc(fbDoc(db, "users", userId, kind, id),
+             { items: fbArrayUnion(task), updatedAt: Date.now() }, { merge: true })
+      .catch(function (e) { setSync("동기화 실패", "warn"); console.warn("[sync]", e); });
+  }
+
   function saveWeekly(monIso) { save(); pushList("weekly", monIso, state.weekly[monIso]); }
   function saveDay(dateIso) { save(); pushList("days", dateIso, state.days[dateIso]); }
 
@@ -811,6 +883,7 @@ const db = initializeFirestore(fbApp, {
 
   function consumeSnap(kind, cloudMap, count, meta) {
     var target = kind === "weekly" ? "weekly" : "days";
+    gotSnap[kind] = true;
 
     // 서버 응답을 처음 받은 시점에 클라우드가 비어 있으면, 로그인 전에 쌓아둔 로컬 데이터를 올린다
     if (!seeded[kind] && !meta.fromCache) {
@@ -846,12 +919,15 @@ const db = initializeFirestore(fbApp, {
 
   function attachCloud(user) {
     userId = user.uid;
+    authKnown = true;
     seeded = {};
+    gotSnap = {};
     el.signInBtn.hidden = true;
     el.acctOn.hidden = false;
     el.acctHint.hidden = true;
     el.acctWho.textContent = user.email || user.displayName || "로그인됨";
     setSync("연결 중…", "");
+    earlyAdds.splice(0).forEach(function (a) { pushAdd(a.kind, a.id, a.task); });
     unsubs.push(watch("weekly"));
     unsubs.push(watch("days"));
   }
@@ -860,7 +936,10 @@ const db = initializeFirestore(fbApp, {
     unsubs.forEach(function (u) { try { u(); } catch (e) {} });
     unsubs = [];
     userId = null;
+    authKnown = true;
+    earlyAdds = [];
     seeded = {};
+    gotSnap = {};
     el.signInBtn.hidden = false;
     el.acctOn.hidden = true;
     el.acctHint.hidden = false;
@@ -1068,12 +1147,72 @@ const db = initializeFirestore(fbApp, {
       }));
     });
 
+    var isToday = sameDay(date, today);
+    el.dayTitle.textContent = (isToday ? "오늘 할 일 · " : "") + fmtFull(date);
+    el.dailyInput.placeholder = (isToday ? "오늘" : fmtFull(date)) + " 할 일을 적고 엔터";
+    renderCarry(isToday);
+
     el.dailyEmpty.textContent = fmtFull(date) + "에 등록된 할 일이 없어요.";
     el.dailyEmpty.hidden = list.length > 0;
 
     var done = list.filter(function (t) { return t.done; }).length;
     el.dayBadge.textContent = done + " / " + list.length + " 완료";
-    el.openPicker.textContent = "＋ " + fmtFull(date) + "에 할 일 추가";
+  }
+
+  /* ---------- 못 끝낸 일 오늘로 옮기기 ---------- */
+  function unfinished() {
+    var out = [];
+    for (var i = 1; i <= CARRY_DAYS; i++) {
+      var d = addDays(today, -i);
+      peekDay(iso(d)).forEach(function (t) { if (!t.done) out.push({ date: d, task: t }); });
+    }
+    return out;
+  }
+
+  function carryHidden() {
+    try { return localStorage.getItem(CARRY_KEY) === iso(today); } catch (e) { return false; }
+  }
+
+  function renderCarry(isToday) {
+    // 클라우드 목록을 받기 전에는 옛 데이터일 수 있으므로 보여주지 않는다
+    var ready = authKnown && (!userId || gotSnap.days);
+    var list = isToday && ready && !carryHidden() ? unfinished() : [];
+    el.carry.hidden = list.length === 0;
+    el.carryTitle.textContent = "지난 " + CARRY_DAYS + "일간 못 끝낸 일 " + list.length + "개";
+    el.carryList.innerHTML = "";
+    list.forEach(function (x) {
+      var li = document.createElement("li");
+      var t = document.createElement("span");
+      t.className = "t";
+      t.textContent = x.task.text;
+      var from = document.createElement("span");
+      from.className = "from";
+      from.textContent = fmtFull(x.date);
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "carry-btn";
+      b.textContent = "옮기기";
+      b.setAttribute("aria-label", x.task.text + " 오늘로 옮기기");
+      b.addEventListener("click", function () { moveToToday([x]); });
+      li.appendChild(t); li.appendChild(from); li.appendChild(b);
+      el.carryList.appendChild(li);
+    });
+  }
+
+  function moveToToday(entries) {
+    var todayKey = iso(today), touched = {};
+    // 오늘에 먼저 넣고 나서 원래 날짜에서 뺀다 — 중간에 끊겨도 할 일이 사라지지 않는다
+    entries.forEach(function (x) {
+      if (!findById(state.days[todayKey], x.task.id)) {
+        addTask("days", todayKey, { id: x.task.id, text: x.task.text, done: false, doneAt: null });
+      }
+      (touched[iso(x.date)] = touched[iso(x.date)] || []).push(x.task.id);
+    });
+    Object.keys(touched).forEach(function (key) {
+      state.days[key] = peekDay(key).filter(function (t) { return touched[key].indexOf(t.id) === -1; });
+      saveDay(key);
+    });
+    rerender();
   }
 
   /* ---------- 달력 화면 ---------- */
@@ -1166,12 +1305,13 @@ const db = initializeFirestore(fbApp, {
     var added = peekDay(iso(date)).map(function (t) { return t.text; });
     var weekly = state.weekly[iso(weekStart)] || [];
 
+    el.sheetTitle.textContent = fmtFull(date) + "에 할 일 추가";
     el.pickList.innerHTML = "";
     if (!weekly.length) {
       el.pickLabel.textContent = "주간 목록에서 선택";
       var p = document.createElement("p");
       p.className = "empty";
-      p.textContent = "주간 목록이 비어 있어요. 위에서 먼저 추가해 보세요.";
+      p.textContent = "주간 목록이 비어 있어요. 주간 할 일을 먼저 추가해 보세요.";
       el.pickList.appendChild(p);
       return;
     }
@@ -1204,20 +1344,21 @@ const db = initializeFirestore(fbApp, {
     });
   }
 
+  function addTask(kind, key, task) {
+    (kind === "weekly" ? weeklyOf(key) : dayOf(key)).push(task);
+    save();
+    pushAdd(kind, key, task);
+  }
+
   function addToDay(text) {
-    var key = iso(addDays(weekStart, selDay));
-    dayOf(key).push({ id: uid(), text: text, done: false, doneAt: null });
-    saveDay(key);
+    addTask("days", iso(addDays(weekStart, selDay)), { id: uid(), text: text, done: false, doneAt: null });
     rerender();
   }
 
   function openSheet() {
-    el.sheetTitle.textContent = fmtFull(addDays(weekStart, selDay)) + "에 할 일 추가";
     el.backdrop.hidden = false;
     document.body.style.overflow = "hidden";
-    el.directInput.value = "";
     renderPicker();
-    if (window.matchMedia("(min-width: 560px)").matches) el.directInput.focus();
   }
   function closeSheet() {
     el.backdrop.hidden = true;
@@ -1293,20 +1434,25 @@ const db = initializeFirestore(fbApp, {
     e.preventDefault();
     var text = el.weeklyInput.value.trim();
     if (!text) return;
-    weeklyOf(iso(weekStart)).push({ id: uid(), text: text });
-    saveWeekly(iso(weekStart));
+    addTask("weekly", iso(weekStart), { id: uid(), text: text });
     el.weeklyInput.value = "";
     el.weeklyInput.focus();
     rerender();
   });
 
-  el.directForm.addEventListener("submit", function (e) {
+  el.dailyForm.addEventListener("submit", function (e) {
     e.preventDefault();
-    var text = el.directInput.value.trim();
+    var text = el.dailyInput.value.trim();
     if (!text) return;
     addToDay(text);
-    el.directInput.value = "";
-    el.directInput.focus();
+    el.dailyInput.value = "";
+    el.dailyInput.focus();
+  });
+
+  el.carryAll.addEventListener("click", function () { moveToToday(unfinished()); });
+  el.carryHide.addEventListener("click", function () {
+    try { localStorage.setItem(CARRY_KEY, iso(today)); } catch (e) {}
+    rerender();
   });
 
   el.openPicker.addEventListener("click", openSheet);
@@ -1353,6 +1499,29 @@ const db = initializeFirestore(fbApp, {
 
   selDay = (today.getDay() + 6) % 7;   // 처음엔 오늘 요일을 연다
   rerender();
+  // 맥북에서는 켜자마자 바로 적을 수 있게 한다 (폰에서는 키보드가 튀어나오므로 제외)
+  if (window.matchMedia("(min-width: 820px) and (hover: hover)").matches) el.dailyInput.focus();
+
+  // 앱을 켜 둔 채 날짜가 바뀌면 "오늘"을 옮긴다. 일부러 다른 날짜를 보고 있었다면 화면은 그대로 둔다.
+  function checkToday() {
+    var now = todayDate();
+    if (editing || sameDay(now, today)) return;
+    var old = today;
+    today = now;
+    if (sameDay(addDays(weekStart, selDay), old)) {
+      weekStart = mondayOf(today);
+      selDay = (today.getDay() + 6) % 7;
+    }
+    if (selCal === iso(old)) {
+      selCal = iso(today);
+      calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    }
+    rerender();
+  }
+  setInterval(checkToday, 30000);
+  window.addEventListener("focus", checkToday);
+  window.addEventListener("pageshow", checkToday);
+  document.addEventListener("visibilitychange", checkToday);
 
   // 인증 연결은 첫 렌더 뒤에 — 콜백이 먼저 돌면 아직 오늘 요일이 정해지지 않았다
   onAuthStateChanged(auth, function (user) {
