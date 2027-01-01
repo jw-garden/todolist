@@ -141,7 +141,7 @@
   .item.done .check svg { opacity: 1; }
   .icon-btn { flex: none; width: 40px; height: 44px; color: var(--dim); font-size: 15px; }
   .icon-btn:hover { color: var(--ink); }
-  .edit-input { flex: 1; min-height: 44px; padding: 0 10px; border: 2px solid var(--ink); border-radius: 8px; background: var(--bg); font-size: 18px; font-weight: 700; }
+  .item .edit-input { flex: 1; min-height: 44px; padding: 0 10px; border: 2px solid var(--ink); border-radius: 8px; background: var(--bg); font-size: 18px; font-weight: 700; }
   .empty { margin: 20px 0; color: var(--dim); font-size: 17px; }
 
   .weekly { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -793,8 +793,10 @@ const db = initializeFirestore(fbApp, {
 
   /* ---------- 인라인 편집 ---------- */
   function attachEdit(li, txtEl, task, commit) {
-    function begin() {
-      if (li.querySelector(".edit-input")) return;
+    var cat = "", showCats = null;
+    // 글을 누르면 글만, ✎를 누르면 구분까지 고친다
+    function begin(withCats) {
+      if (li.querySelector(".edit-input")) { if (withCats) showCats(); return; }
       editing = true;
       var input = document.createElement("input");
       input.type = "text";
@@ -804,13 +806,17 @@ const db = initializeFirestore(fbApp, {
       input.setAttribute("aria-label", "할 일 내용 수정");
       li.replaceChild(input, txtEl);
       li.classList.add("editing");
-      var cat = task.cat || "";
-      var cats = document.createElement("div");
-      cats.className = "cats";
-      // 누르는 순간 입력칸이 포커스를 잃어 편집이 끝나버리지 않게 막는다
-      cats.addEventListener("mousedown", function (e) { e.preventDefault(); });
-      (function draw() { drawCats(cats, cat, function (c) { cat = c; draw(); input.focus(); }); })();
-      li.appendChild(cats);
+      cat = task.cat || "";
+      showCats = function () {
+        if (li.querySelector(".cats")) return;
+        var cats = document.createElement("div");
+        cats.className = "cats";
+        // 누르는 순간 입력칸이 포커스를 잃어 편집이 끝나버리지 않게 막는다
+        cats.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        (function draw() { drawCats(cats, cat, function (c) { cat = c; draw(); input.focus(); }); })();
+        li.appendChild(cats);
+      };
+      if (withCats) showCats();
       input.focus();
       try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
 
@@ -831,7 +837,7 @@ const db = initializeFirestore(fbApp, {
         else if (e.key === "Escape") { e.preventDefault(); finish(false); }
       });
     }
-    txtEl.addEventListener("click", begin);
+    txtEl.addEventListener("click", function () { begin(false); });
     return begin;
   }
 
@@ -1067,7 +1073,8 @@ const db = initializeFirestore(fbApp, {
     edit.className = "icon-btn";
     edit.textContent = "✎";
     edit.setAttribute("aria-label", task.text + " 수정");
-    edit.addEventListener("click", beginEdit);
+    edit.addEventListener("mousedown", function (e) { e.preventDefault(); });   // 글을 고치던 중에 눌러도 편집이 끝나지 않게
+    edit.addEventListener("click", function () { beginEdit(true); });
     li.appendChild(edit);
 
     var del = document.createElement("button");
@@ -1348,7 +1355,7 @@ const db = initializeFirestore(fbApp, {
       if (sec.input) sec.input.placeholder = (isToday ? "오늘 " : "") + "할 일 적고 엔터";
       else if (items.length) {
         var h = groupHead({ cat: null }), n = document.createElement("small");
-        n.textContent = "글을 누르면 구분을 고를 수 있어요";
+        n.textContent = "✎를 누르면 구분을 고를 수 있어요";
         h.appendChild(n);
         sec.list.appendChild(h);
       }
