@@ -159,6 +159,7 @@
   }
   .chip[aria-pressed="true"] { background: var(--paper); border-color: var(--paper); color: var(--on-paper); }
   .chip[aria-pressed="true"] .ico { color: inherit; }
+  .chip.done { border-color: var(--soft); background: var(--soft); color: var(--dim); text-decoration: line-through; font-weight: 500; }
   .chip .ico { margin-right: 6px; vertical-align: -3px; }
 
   /* ---- 구분 (Household / Personal / 조녁컴퍼니) ---- */
@@ -1063,13 +1064,28 @@ const db = initializeFirestore(fbApp, {
   }
 
   /* ---------- 이번 주 할 일 ---------- */
+  // 담아간 일을 어느 날이든 체크했으면 끝낸 것으로 본다. 따로 저장하지 않으므로 체크를 풀면 바로 되돌아온다
+  function weeklyDone(monIso, task) {
+    var mon = fromIso(monIso), name = task.text.trim();
+    for (var i = 0; i < 7; i++) {
+      if (peekDay(iso(addDays(mon, i))).some(function (t) {
+        return t.done && (t.src === task.id || t.text.trim() === name);
+      })) return true;
+    }
+    // 못 끝내서 다음 주로 옮긴 뒤에 끝낸 일
+    return Object.keys(state.days).some(function (k) {
+      return state.days[k].some(function (t) { return t.done && t.src === task.id; });
+    });
+  }
+
   function renderWeekly() {
     var key = iso(weekStart);
     var list = state.weekly[key] || [];      // 렌더만으로 빈 항목을 만들지 않는다
     if (!list.length) weeklyEditing = false;
+    var left = list.filter(function (t) { return !weeklyDone(key, t); }).length;
 
     el.weeklyTitle.textContent = (sameDay(weekStart, mondayOf(today)) ? "이번 주 할 일" : "이 주의 할 일") +
-      (list.length ? " " + list.length : "");
+      (!list.length ? "" : left ? " " + left + "개 남음" : " 다 했어요!");
     el.weeklyFold.setAttribute("aria-expanded", weeklyOpen ? "true" : "false");
     el.weeklyBody.hidden = !weeklyOpen;
     el.weeklyEdit.hidden = !weeklyOpen || !list.length;
@@ -1082,16 +1098,22 @@ const db = initializeFirestore(fbApp, {
     // 평소: 누르면 보고 있는 날짜에 담고, 한 번 더 누르면 뺀다
     var dayKey = iso(current());
     el.weeklyChips.innerHTML = "";
-    grouped(list).forEach(function (g) { g.items.forEach(function (task) {
+    var order = [];                          // 구분 순서대로, 끝낸 일은 맨 뒤로
+    grouped(list).forEach(function (g) {
+      g.items.forEach(function (task) { order.push({ cat: g.cat, task: task, done: weeklyDone(key, task) }); });
+    });
+    order.sort(function (a, b) { return a.done - b.done; });
+    order.forEach(function (o) {
+      var task = o.task;
       var inDay = peekDay(dayKey).filter(function (t) { return t.src === task.id || t.text === task.text; });
       var on = inDay.length > 0;
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "chip";
-      b.innerHTML = g.cat ? icon(g.cat) : "";
-      b.appendChild(document.createTextNode((on ? "✓ " : "+ ") + task.text));
+      b.className = "chip" + (o.done ? " done" : "");
+      b.innerHTML = o.cat ? icon(o.cat) : "";
+      b.appendChild(document.createTextNode((on || o.done ? "✓ " : "+ ") + task.text));
       b.setAttribute("aria-pressed", on ? "true" : "false");
-      b.setAttribute("aria-label", task.text + ", " + fmtFull(current()) + "에 담기");
+      b.setAttribute("aria-label", task.text + (o.done ? " (끝냄)" : "") + ", " + fmtFull(current()) + "에 담기");
       b.addEventListener("click", function () {
         if (!on) { addToDay(task.text, task.cat, task.id); return; }
         var before = peekDay(dayKey);
@@ -1104,13 +1126,13 @@ const db = initializeFirestore(fbApp, {
         }
       });
       el.weeklyChips.appendChild(b);
-    }); });
+    });
 
     // 고치기: 내용 수정과 삭제
     el.weeklyList.innerHTML = "";
     if (!weeklyEditing) return;
     list.forEach(function (task) {
-      el.weeklyList.appendChild(makeItem(task, {
+      var row = makeItem(task, {
         checkable: false,
         onRename: function (v, cat) {
           var cur = findById(state.weekly[key], task.id);
@@ -1125,7 +1147,9 @@ const db = initializeFirestore(fbApp, {
           saveWeekly(key);
           rerender();
         }
-      }));
+      });
+      if (weeklyDone(key, task)) row.classList.add("done");
+      el.weeklyList.appendChild(row);
     });
   }
 
