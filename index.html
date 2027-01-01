@@ -30,9 +30,10 @@
     --line: #dadada;
     --soft: #ececec;
     --accent: var(--deep);
+    --home: #4B6E3A; --me: #A83A5B; --work: #2F6690;   /* 구분 색 */
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #1b1a20; --ink: #efedf3; --dim: #a5a2ae; --line: #3a3843; --soft: #2c2a33; --accent: var(--paper); }
+    :root { --bg: #1b1a20; --ink: #efedf3; --dim: #a5a2ae; --line: #3a3843; --soft: #2c2a33; --accent: var(--paper); --home: #A9CF95; --me: #F0A6BD; --work: #93C3EA; }
   }
   * { box-sizing: border-box; min-width: 0; }
   [hidden] { display: none !important; }
@@ -151,17 +152,47 @@
     min-height: 46px; padding: 8px 18px; border: 2px solid var(--ink); border-radius: 23px;
     font-weight: 700; text-align: left; overflow-wrap: anywhere;
   }
-  .chip:hover { background: var(--paper); color: var(--on-paper); }
-  .chip[disabled] { border-color: var(--soft); background: var(--soft); color: var(--dim); cursor: default; }
+  .chip[aria-pressed="true"] { background: var(--paper); border-color: var(--paper); color: var(--on-paper); }
+  .chip[aria-pressed="true"] .ico { color: inherit; }
+  .chip .ico { margin-right: 6px; vertical-align: -3px; }
+
+  /* ---- 구분 (집안일 / personal / 업무) ---- */
+  .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .c-home { color: var(--home); } .c-me { color: var(--me); } .c-work { color: var(--work); } .c-none { color: var(--dim); }
+  .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .cats { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cat { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 22px; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; }
+  .cat[aria-pressed="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; font-weight: 700; }
+  .repeat { min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; }
+  .repeat.on { border-color: var(--ink); font-weight: 700; }
+  .group { display: flex; align-items: center; gap: 8px; margin: 0; padding: 20px 0 6px; font-size: 15px; font-weight: 700; }
+  .list > .group:first-child { padding-top: 4px; }
+  .group small { margin-left: auto; font-size: 14px; font-weight: 400; color: var(--dim); }
+  .list > .item:has(+ .group) { border-bottom: 0; }
+  .item + .group { border-top: 2px solid var(--line); }
+  .item.editing { flex-wrap: wrap; padding: 10px 0; }
+  .item.editing .cats { flex-basis: 100%; }
+  .routines { margin-top: 16px; }
+  .routines .item .txt { font-size: 17px; }
+
+  /* ---- 지운 뒤 안내 ---- */
+  .toast {
+    position: fixed; z-index: 15; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    width: max-content; max-width: calc(100vw - 32px);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px;
+    padding: 6px 20px; border-radius: 20px; background: #2E2A36; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+  }
+  .toast span { padding: 8px 0; overflow-wrap: anywhere; }
+  .toast button { min-height: 44px; font-weight: 700; color: #F9D0B8; }
 
   .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
   .cal > span { text-align: center; font-size: 14px; color: var(--dim); padding-bottom: 4px; }
   .cal-cell { min-height: 50px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 18px; }
-  .cal-cell i { width: 6px; height: 6px; border-radius: 6px; }
-  .cal-cell.has i { background: var(--dot); }
+  .cal-cell .dots { display: flex; gap: 3px; height: 6px; }
+  .cal-cell .dots b { width: 6px; height: 6px; border-radius: 6px; background: currentColor; }
   .cal-cell.today { box-shadow: inset 0 0 0 2px var(--ink); }
   .cal-cell[aria-selected="true"] { background: var(--paper); color: var(--on-paper); }
-  @media (prefers-color-scheme: dark) { .cal-cell.has i { background: var(--dot-soft); } .cal-cell[aria-selected="true"] i { background: var(--dot); } }
+  .cal-cell[aria-selected="true"] .dots b { color: var(--on-paper); }
 
   #viewCal { order: -1; }
   footer { margin-top: 20px; font-size: 14px; color: var(--dim); }
@@ -264,6 +295,10 @@
              placeholder="할 일을 적고 엔터" aria-label="이 날 할 일 입력">
       <button type="submit">추가</button>
     </form>
+    <div class="opts">
+      <div class="cats" id="dailyCats" role="group" aria-label="구분"></div>
+      <select class="repeat" id="repeat" aria-label="반복 주기"></select>
+    </div>
     <div class="carry" id="carry" hidden>
       <strong id="carryTitle"></strong>
       <ul id="carryList"></ul>
@@ -290,6 +325,13 @@
                placeholder="이번 주에 할 일" aria-label="주간 할 일 입력">
         <button type="submit">추가</button>
       </form>
+      <div class="cats" id="weeklyCats" role="group" aria-label="이번 주 할 일 구분"></div>
+    </section>
+
+    <section class="routines" id="routines" hidden>
+      <h2>반복하는 일</h2>
+      <ul class="list" id="routineList"></ul>
+      <p class="empty" id="routineEmpty">달력에서 시작할 날짜를 고르고, 할 일을 적을 때 반복 주기를 정하면 여기에 모여요.</p>
     </section>
 
     <footer>
@@ -302,6 +344,8 @@
     </footer>
   </main>
 </div>
+
+<div class="toast" id="toast" role="status" hidden></div>
 
 <!-- 위젯 연결 토큰 시트 -->
 <div class="backdrop" id="tokenBack" hidden>
@@ -329,7 +373,7 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection as fbCollection, doc as fbDoc, setDoc as fbSetDoc,
-  deleteDoc as fbDeleteDoc, onSnapshot as fbOnSnapshot, arrayUnion as fbArrayUnion
+  deleteDoc as fbDeleteDoc, onSnapshot as fbOnSnapshot, arrayUnion as fbArrayUnion, runTransaction as fbRunTransaction
 } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import VERSES from "./verses.js";
 
@@ -394,6 +438,8 @@ const db = initializeFirestore(fbApp, {
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   /* ---------- 상태 ---------- */
+  // 할 일에는 cat(구분), src(담아온 주간 항목 id), rid(반복 id)가 붙을 수 있다
+  // routines.all: [{id,text,cat,every,start,upto,skip}]
   // { version:2, weekly: { "<월요일>": [{id,text}] }, days: { "<날짜>": [{id,text,done,doneAt}] } }
   var state = load();
   if (state.migrated) { delete state.migrated; save(); }   // 이관 결과를 즉시 저장해 둔다
@@ -424,13 +470,14 @@ const db = initializeFirestore(fbApp, {
   }
 
   function load() {
-    var base = { version: 2, weekly: {}, days: {} };
+    var base = { version: 2, weekly: {}, days: {}, routines: {} };
     try {
       var raw = localStorage.getItem(KEY);
       if (raw) {
         var s = JSON.parse(raw);
         if (s && s.weekly) base.weekly = s.weekly;
         if (s && s.days) base.days = s.days;
+        if (s && s.routines) base.routines = s.routines;
         return base;
       }
       // 예전 요일 기준(v1) 데이터를 이번 주 날짜로 옮긴다
@@ -463,10 +510,6 @@ const db = initializeFirestore(fbApp, {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   }
 
-  function weeklyOf(mondayIso) {
-    if (!state.weekly[mondayIso]) state.weekly[mondayIso] = [];
-    return state.weekly[mondayIso];
-  }
   function dayOf(dateIso) {
     if (!state.days[dateIso]) state.days[dateIso] = [];
     return state.days[dateIso];
@@ -477,7 +520,7 @@ const db = initializeFirestore(fbApp, {
   ["segWeek","segCal","prevWeek","nextWeek","verseText","verseRef","bigNum","bigWhen","leftText","meter","tabs","themeColor",
    "dayTitle","goToday","viewCal","monthLabel","prevMonth","nextMonth","calGrid",
    "dailyForm","dailyInput","carry","carryTitle","carryAll","carryHide","carryList","dailyList","dailyEmpty",
-   "weekly","weeklyTitle","weeklyEdit","weeklyChips","weeklyList","weeklyEmpty","weeklyForm","weeklyInput",
+   "weekly","weeklyTitle","weeklyEdit","weeklyChips","weeklyList","weeklyEmpty","weeklyForm","weeklyInput","weeklyCats","dailyCats","repeat","routines","routineList","routineEmpty","toast",
    "signInBtn","signOutBtn","acctOn","acctWho","syncText","acctHint",
    "widgetBtn","tokenBack","tokenClose","tokenText","tokenCopy","tokenMsg"
   ].forEach(function (id) { el[id] = document.getElementById(id); });
@@ -533,11 +576,22 @@ const db = initializeFirestore(fbApp, {
   function saveWeekly(monIso) { save(); pushList("weekly", monIso, state.weekly[monIso]); }
   function saveDay(dateIso) { save(); pushList("days", dateIso, state.days[dateIso]); }
 
+  // 두 기기가 같은 반복 일을 동시에 만들었을 때 하나만 남긴다 (완료한 쪽 우선)
+  function uniq(items) {
+    var seen = {}, out = [];
+    items.forEach(function (t) {
+      if (!t) return;
+      if (!(t.id in seen)) { seen[t.id] = out.length; out.push(t); }
+      else if (t.done) out[seen[t.id]] = t;
+    });
+    return out;
+  }
+
   function applySnap(kind, snap) {
     var cloudMap = {}, count = 0;
     snap.forEach(function (d) {
       var data = d.data() || {};
-      cloudMap[d.id] = Array.isArray(data.items) ? data.items : [];
+      cloudMap[d.id] = Array.isArray(data.items) ? uniq(data.items) : [];
       count++;
     });
     var meta = {
@@ -558,7 +612,7 @@ const db = initializeFirestore(fbApp, {
   }
 
   function consumeSnap(kind, cloudMap, count, meta) {
-    var target = kind === "weekly" ? "weekly" : "days";
+    var target = kind;                 // weekly / days / routines
     gotSnap[kind] = true;
 
     // 서버 응답을 처음 받은 시점에 클라우드가 비어 있으면, 로그인 전에 쌓아둔 로컬 데이터를 올린다
@@ -579,6 +633,7 @@ const db = initializeFirestore(fbApp, {
     else if (meta.hasPendingWrites) setSync("저장 중…", "warn");
     else setSync("동기화됨", "ok");
     requestRender();
+    if (!meta.fromCache && !meta.hasPendingWrites) makeRoutines();
   }
 
   function watch(kind) {
@@ -606,6 +661,7 @@ const db = initializeFirestore(fbApp, {
     earlyAdds.splice(0).forEach(function (a) { pushAdd(a.kind, a.id, a.task); });
     unsubs.push(watch("weekly"));
     unsubs.push(watch("days"));
+    unsubs.push(watch("routines"));
   }
 
   function detachCloud() {
@@ -621,6 +677,7 @@ const db = initializeFirestore(fbApp, {
     el.acctHint.hidden = false;
     closeToken();
     setSync("", "");
+    makeRoutines();
     rerender();
   }
 
@@ -660,6 +717,14 @@ const db = initializeFirestore(fbApp, {
       input.value = task.text;
       input.setAttribute("aria-label", "할 일 내용 수정");
       li.replaceChild(input, txtEl);
+      li.classList.add("editing");
+      var cat = task.cat || "";
+      var cats = document.createElement("div");
+      cats.className = "cats";
+      // 누르는 순간 입력칸이 포커스를 잃어 편집이 끝나버리지 않게 막는다
+      cats.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      (function draw() { drawCats(cats, cat, function (c) { cat = c; draw(); input.focus(); }); })();
+      li.appendChild(cats);
       input.focus();
       try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
 
@@ -671,7 +736,7 @@ const db = initializeFirestore(fbApp, {
         pendingRender = false;
         var v = input.value.trim();
         flushPendingSnaps();        // 편집 중 밀어둔 원격 변경을 먼저 반영한다
-        if (keep && v && v !== task.text) { commit(v); return; }
+        if (keep && v && (v !== task.text || cat !== (task.cat || ""))) { commit(v, cat); return; }
         rerender();
       }
       input.addEventListener("blur", function () { finish(true); });
@@ -682,6 +747,203 @@ const db = initializeFirestore(fbApp, {
     }
     txtEl.addEventListener("click", begin);
     return begin;
+  }
+
+  /* ---------- 구분 ---------- */
+  var CATS = [
+    { id: "home", name: "집안일", d: "M3 9l6-5.500L15 9M4.500 8v7h9V8M7.500 15v-4h3v4" },
+    { id: "me", name: "personal", d: "M9 15S2.500 11.200 2.500 6.900A3.200 3.200 0 0 1 9 5.600a3.200 3.200 0 0 1 6.500 1.300C15.500 11.200 9 15 9 15z" },
+    { id: "work", name: "조녁컴퍼니", d: "M2.500 6h13v8.500h-13zM6.500 6V3.500h5V6M2.500 10h13" }
+  ];
+  function catOf(id) {
+    for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return CATS[i];
+    return null;
+  }
+  function icon(c) {
+    return '<svg class="ico c-' + c.id + '" viewBox="0 0 18 18" aria-hidden="true"><path d="' + c.d + '"/></svg>';
+  }
+  // 고른 구분을 한 번 더 누르면 해제된다
+  function drawCats(box, value, onPick) {
+    box.innerHTML = "";
+    CATS.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "cat" + (value === c.id ? " c-" + c.id : "");
+      b.setAttribute("aria-pressed", value === c.id ? "true" : "false");
+      b.innerHTML = icon(c) + c.name;
+      b.addEventListener("click", function () { onPick(value === c.id ? "" : c.id); });
+      box.appendChild(b);
+    });
+  }
+  // 입력칸 아래에서 고른 구분은 기기에 기억해 둔다
+  function bindCats(box, key) {
+    var value = "";
+    try { value = localStorage.getItem(key) || ""; } catch (e) {}
+    (function draw() {
+      drawCats(box, value, function (c) {
+        value = c;
+        try { localStorage.setItem(key, c); } catch (e) {}
+        draw();
+      });
+    })();
+    return function () { return value; };
+  }
+  function setCat(task, cat) { if (cat) task.cat = cat; else delete task.cat; }
+
+  function grouped(list) {
+    return [null].concat(CATS).map(function (c) {
+      return { cat: c, items: list.filter(function (t) { return catOf(t.cat) === c; }) };
+    }).filter(function (g) { return g.items.length; });
+  }
+
+  /* ---------- 지운 뒤 안내 ---------- */
+  var toastTimer = 0;
+  function toast(text, actions) {
+    clearTimeout(toastTimer);
+    el.toast.innerHTML = "";
+    var s = document.createElement("span");
+    s.textContent = text;
+    el.toast.appendChild(s);
+    actions.forEach(function (a) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = a[0];
+      b.addEventListener("click", function () { el.toast.hidden = true; a[1](); });
+      el.toast.appendChild(b);
+    });
+    el.toast.hidden = false;
+    toastTimer = setTimeout(function () { el.toast.hidden = true; }, 9000);
+  }
+
+  /* ---------- 반복하는 일 ---------- */
+  var EVERY = [["d1", "매일"], ["w1", "매주"], ["w2", "2주마다"], ["w3", "3주마다"], ["w4", "4주마다"],
+               ["m1", "매달"], ["m2", "2달마다"], ["m3", "3달마다"], ["m6", "6달마다"], ["m12", "매년"]];
+  var MAKE_DAYS = 7;                    // 앱을 며칠 안 켰어도 이 기간의 반복 일은 챙긴다
+  function everyName(v) {
+    for (var i = 0; i < EVERY.length; i++) if (EVERY[i][0] === v) return EVERY[i][1];
+    return "";
+  }
+  function routines() { return state.routines.all || []; }
+  function saveRoutines() { save(); pushList("routines", "all", routines()); }
+
+  function isDue(rt, d) {
+    var s = fromIso(rt.start), n = +rt.every.slice(1), u = rt.every.charAt(0);
+    if (d < s || (rt.skip || []).indexOf(iso(d)) !== -1) return false;
+    if (u === "m") {
+      var months = (d.getFullYear() - s.getFullYear()) * 12 + d.getMonth() - s.getMonth();
+      var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      return months % n === 0 && d.getDate() === Math.min(s.getDate(), last);   // 31일 → 짧은 달은 말일
+    }
+    return Math.round((d - s) / 864e5) % (u === "w" ? n * 7 : n) === 0;
+  }
+  function routineTask(rt, key) {
+    var t = { id: "r-" + rt.id + "-" + key, text: rt.text, done: false, doneAt: null, rid: rt.id };
+    setCat(t, rt.cat);
+    return t;
+  }
+  // 아직 그 날 목록에 적히지 않은 반복 일 (앞으로 올 날짜의 미리보기)
+  function upcoming(key) {
+    var d = fromIso(key), have = peekDay(key);
+    if (d < addDays(today, 1 - MAKE_DAYS)) return [];
+    return routines().filter(function (rt) { return key > (rt.upto || "") && isDue(rt, d); })
+      .map(function (rt) { return routineTask(rt, key); })
+      .filter(function (t) { return !findById(have, t.id); });
+  }
+  function dayItems(key) { return peekDay(key).concat(upcoming(key)); }
+
+  // 오늘까지의 반복 일을 실제 목록에 적는다. 한 번 적은 날짜(upto)는 다시 만들지 않아 지운 일이 되살아나지 않는다
+  function dueUntilToday(list) {
+    var out = [];
+    list.forEach(function (rt) {
+      for (var i = MAKE_DAYS - 1; i >= 0; i--) {
+        var d = addDays(today, -i), key = iso(d);
+        if (key > (rt.upto || "") && isDue(rt, d)) out.push({ key: key, task: routineTask(rt, key) });
+      }
+    });
+    return out;
+  }
+  function stamp(list) {
+    var t = iso(today);
+    return list.map(function (rt) {
+      if ((rt.upto || "") >= t) return rt;
+      var c = Object.assign({}, rt, { upto: t });
+      if (c.skip) c.skip = c.skip.filter(function (k) { return k > t; });
+      return c;
+    });
+  }
+  var making = false;
+  function makeRoutines() {
+    var t = iso(today);
+    if (!authKnown || making) return;
+    if (!routines().some(function (rt) { return (rt.upto || "") < t && rt.start <= t; })) return;
+    if (!userId) {
+      dueUntilToday(routines()).forEach(function (x) {
+        if (!findById(peekDay(x.key), x.task.id)) dayOf(x.key).push(x.task);
+      });
+      state.routines.all = stamp(routines());
+      save();
+      return;
+    }
+    if (!seeded.days || !seeded.routines) return;
+    // 다른 기기가 먼저 만들었을 수 있으니 서버의 최신 목록을 읽고 쓴다
+    making = true;
+    var at = function (kind, id) { return fbDoc(db, "users", userId, kind, id); };
+    fbRunTransaction(db, async function (tx) {
+      var ref = at("routines", "all");
+      var list = ((await tx.get(ref)).data() || {}).items || [];
+      var due = dueUntilToday(list), days = {};
+      for (var i = 0; i < due.length; i++) {
+        var k = due[i].key;
+        if (!days[k]) days[k] = { items: ((await tx.get(at("days", k))).data() || {}).items || [], add: [] };
+        if (!findById(days[k].items, due[i].task.id)) days[k].add.push(due[i].task);
+      }
+      Object.keys(days).forEach(function (k) {
+        if (days[k].add.length) tx.set(at("days", k), { items: days[k].items.concat(days[k].add), updatedAt: Date.now() });
+      });
+      if (list.length) tx.set(ref, { items: stamp(list), updatedAt: Date.now() });
+    }).catch(function (e) { console.warn("[routine]", e); })
+      .then(function () { making = false; });
+  }
+
+  function renderRoutines() {
+    var list = routines();
+    el.routineEmpty.hidden = list.length > 0;
+    el.routineList.innerHTML = "";
+    grouped(list).forEach(function (g) {
+      el.routineList.appendChild(groupHead(g));
+      g.items.forEach(function (rt) {
+        var next = "";
+        for (var i = 0; i < 370 && !next; i++) if (isDue(rt, addDays(today, i))) next = fmtMD(addDays(today, i));
+        function edit(fn) {
+          var cur = findById(routines(), rt.id);
+          if (cur) { fn(cur); saveRoutines(); }
+          rerender();
+        }
+        el.routineList.appendChild(makeItem(rt, {
+          checkable: false,
+          at: everyName(rt.every) + (next ? " · 다음 " + next : ""),
+          onRename: function (v, cat) { edit(function (c) { c.text = v; setCat(c, cat); }); },
+          onDelete: function () { stopRoutine(rt.id); }
+        }));
+      });
+    });
+  }
+  function stopRoutine(id) {
+    var rt = findById(routines(), id);
+    if (!rt) return;
+    state.routines.all = routines().filter(function (x) { return x.id !== id; });
+    saveRoutines();
+    rerender();
+    toast("'" + rt.text + "' 반복을 그만해요.", [["되돌리기", function () {
+      addTask("routines", "all", rt);
+      rerender();
+    }]]);
+  }
+  function groupHead(g) {
+    var h = document.createElement("li");
+    h.className = "group c-" + (g.cat ? g.cat.id : "none");
+    h.innerHTML = g.cat ? icon(g.cat) + "<span>" + g.cat.name + "</span>" : "<span>구분 없음</span>";
+    return h;
   }
 
   function makeItem(task, opts) {
@@ -735,7 +997,7 @@ const db = initializeFirestore(fbApp, {
 
   /* ---------- 일력 ---------- */
   function renderSheet() {
-    var d = current(), i = dow(d), v = verseOf(d), list = peekDay(iso(d));
+    var d = current(), i = dow(d), v = verseOf(d), list = dayItems(iso(d));
     var done = list.filter(function (t) { return t.done; }).length;
     var root = document.documentElement.style;
     root.setProperty("--paper", PAPER[i]);
@@ -761,7 +1023,7 @@ const db = initializeFirestore(fbApp, {
     el.tabs.innerHTML = "";
     DAY_NAMES.forEach(function (name, i) {
       var date = addDays(weekStart, i);
-      var list = peekDay(iso(date));
+      var list = dayItems(iso(date));
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "tab" + (list.length ? " has-items" : "") + (sameDay(date, today) ? " is-today" : "");
@@ -793,20 +1055,32 @@ const db = initializeFirestore(fbApp, {
     el.weeklyList.hidden = !weeklyEditing;
     el.weeklyEmpty.hidden = list.length > 0;
 
-    // 평소: 눌러서 보고 있는 날짜에 담는다
-    var added = peekDay(iso(current())).map(function (t) { return t.text; });
+    // 평소: 누르면 보고 있는 날짜에 담고, 한 번 더 누르면 뺀다
+    var dayKey = iso(current());
     el.weeklyChips.innerHTML = "";
-    list.forEach(function (task) {
-      var inDay = added.indexOf(task.text) !== -1;
+    grouped(list).forEach(function (g) { g.items.forEach(function (task) {
+      var inDay = peekDay(dayKey).filter(function (t) { return t.src === task.id || t.text === task.text; });
+      var on = inDay.length > 0;
       var b = document.createElement("button");
       b.type = "button";
       b.className = "chip";
-      b.disabled = inDay;
-      b.textContent = (inDay ? "✓ " : "+ ") + task.text;
-      b.setAttribute("aria-label", task.text + (inDay ? " 담았음" : " " + fmtFull(current()) + "에 담기"));
-      b.addEventListener("click", function () { addToDay(task.text); });
+      b.innerHTML = g.cat ? icon(g.cat) : "";
+      b.appendChild(document.createTextNode((on ? "✓ " : "+ ") + task.text));
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.setAttribute("aria-label", task.text + ", " + fmtFull(current()) + "에 담기");
+      b.addEventListener("click", function () {
+        if (!on) { addToDay(task.text, task.cat, task.id); return; }
+        var before = peekDay(dayKey);
+        state.days[dayKey] = before.filter(function (t) { return inDay.indexOf(t) === -1; });
+        saveDay(dayKey);
+        rerender();
+        // 이미 끝낸 일이면 기록이 사라지므로 되돌릴 수 있게 한다
+        if (inDay.some(function (t) { return t.done; })) {
+          toast("끝낸 일을 목록에서 뺐어요.", [["되돌리기", function () { putBack(dayKey, inDay); }]]);
+        }
+      });
       el.weeklyChips.appendChild(b);
-    });
+    }); });
 
     // 고치기: 내용 수정과 삭제
     el.weeklyList.innerHTML = "";
@@ -814,10 +1088,11 @@ const db = initializeFirestore(fbApp, {
     list.forEach(function (task) {
       el.weeklyList.appendChild(makeItem(task, {
         checkable: false,
-        onRename: function (v) {
+        onRename: function (v, cat) {
           var cur = findById(state.weekly[key], task.id);
           if (!cur) { rerender(); return; }   // 원격에서 이미 지워졌다면 되살리지 않는다
           cur.text = v;
+          setCat(cur, cat);
           saveWeekly(key);
           rerender();
         },
@@ -831,10 +1106,68 @@ const db = initializeFirestore(fbApp, {
   }
 
   /* ---------- 그날 할 일 ---------- */
+  function putBack(key, tasks) {
+    var list = peekDay(key);
+    state.days[key] = list.concat(tasks.filter(function (t) { return !findById(list, t.id); }));
+    saveDay(key);
+    rerender();
+  }
+
+  // 목록에 있는 일을 고친다. 반복 일의 미리보기면 그 날 목록에 적으면서 고친다
+  function changeTask(key, task, fn) {
+    var cur = findById(peekDay(key), task.id);
+    if (cur) { fn(cur); saveDay(key); }
+    else if (findById(upcoming(key), task.id)) {
+      var c = Object.assign({}, task);
+      fn(c);
+      addTask("days", key, c);
+    }                                        // 둘 다 아니면 원격에서 지워진 일 — 되살리지 않는다
+    rerender();
+  }
+
+  function removeTask(key, task) {
+    var rt = task.rid && findById(routines(), task.rid);
+    var real = findById(peekDay(key), task.id);
+    var skip = rt && key > (rt.upto || "");  // 아직 오지 않은 날짜는 "이번만 건너뛰기"로 적어둔다
+    if (real) {
+      state.days[key] = peekDay(key).filter(function (t) { return t.id !== task.id; });
+      saveDay(key);
+    }
+    if (skip) { rt.skip = (rt.skip || []).concat(key); saveRoutines(); }
+    rerender();
+
+    var acts = [];
+    var wk = weeklyMatch(key, task);
+    if (wk) acts.push(["이번 주에서도 지우기", function () {
+      state.weekly[wk.key] = (state.weekly[wk.key] || []).filter(function (t) { return t.id !== wk.id; });
+      saveWeekly(wk.key);
+      rerender();
+    }]);
+    if (rt) acts.push(["반복도 그만하기", function () { stopRoutine(rt.id); }]);
+    acts.push(["되돌리기", function () {
+      if (skip) {
+        var cur = findById(routines(), rt.id);
+        if (cur) { cur.skip = (cur.skip || []).filter(function (k) { return k !== key; }); saveRoutines(); }
+      }
+      if (real) putBack(key, [real]); else rerender();
+    }]);
+    toast("'" + task.text + "' 지웠어요.", acts);
+  }
+
+  // 지운 일이 주간 목록에서 온 것인지 찾는다 (다른 주로 옮겨진 일은 담아온 항목 id 로)
+  function weeklyMatch(key, task) {
+    var mon = iso(mondayOf(fromIso(key))), hit = null;
+    (state.weekly[mon] || []).forEach(function (w) { if (w.id === task.src || w.text === task.text) hit = { key: mon, id: w.id }; });
+    if (!hit && task.src) Object.keys(state.weekly).forEach(function (k) {
+      if (findById(state.weekly[k], task.src)) hit = { key: k, id: task.src };
+    });
+    return hit;
+  }
+
   function renderDaily() {
     var date = current();
     var key = iso(date);
-    var list = peekDay(key);                 // 렌더만으로 빈 항목을 만들지 않는다
+    var list = dayItems(key);                // 렌더만으로 빈 항목을 만들지 않는다
     var isToday = sameDay(date, today);
 
     el.dayTitle.textContent = (isToday ? "오늘" : fmtMD(date)) + " 할 일";
@@ -843,29 +1176,26 @@ const db = initializeFirestore(fbApp, {
     renderCarry(isToday && view === "week");
 
     el.dailyList.innerHTML = "";
-    list.forEach(function (task) {
-      el.dailyList.appendChild(makeItem(task, {
-        checkable: true,
-        at: view === "calendar" && task.done && task.doneAt ? fmtTime(task.doneAt) : "",
-        onToggle: function () {
-          task.done = !task.done;
-          task.doneAt = task.done ? Date.now() : null;
-          saveDay(key);
-          rerender();
-        },
-        onRename: function (v) {
-          var cur = findById(state.days[key], task.id);
-          if (!cur) { rerender(); return; }   // 원격에서 이미 지워졌다면 되살리지 않는다
-          cur.text = v;
-          saveDay(key);
-          rerender();
-        },
-        onDelete: function () {
-          state.days[key] = peekDay(key).filter(function (t) { return t.id !== task.id; });
-          saveDay(key);
-          rerender();
-        }
-      }));
+    var groups = grouped(list);
+    groups.forEach(function (g) {
+      if (g.cat || groups.length > 1) {
+        var h = groupHead(g), n = document.createElement("small");
+        n.textContent = g.items.filter(function (t) { return t.done; }).length + " / " + g.items.length;
+        h.appendChild(n);
+        el.dailyList.appendChild(h);
+      }
+      g.items.forEach(function (task) {
+        var rt = task.rid && findById(routines(), task.rid);
+        el.dailyList.appendChild(makeItem(task, {
+          checkable: true,
+          at: view === "calendar" && task.done && task.doneAt ? fmtTime(task.doneAt) : rt ? "↻ " + everyName(rt.every) : "",
+          onToggle: function () {
+            changeTask(key, task, function (t) { t.done = !t.done; t.doneAt = t.done ? Date.now() : null; });
+          },
+          onRename: function (v, cat) { changeTask(key, task, function (t) { t.text = v; setCat(t, cat); }); },
+          onDelete: function () { removeTask(key, task); }
+        }));
+      });
     });
     el.dailyEmpty.textContent = isToday ? "오늘 할 일을 적어보세요." : "적어둔 일이 없어요.";
     el.dailyEmpty.hidden = list.length > 0;
@@ -912,7 +1242,7 @@ const db = initializeFirestore(fbApp, {
     // 오늘에 먼저 넣고 나서 원래 날짜에서 뺀다 — 중간에 끊겨도 할 일이 사라지지 않는다
     entries.forEach(function (x) {
       if (!findById(state.days[todayKey], x.task.id)) {
-        addTask("days", todayKey, { id: x.task.id, text: x.task.text, done: false, doneAt: null });
+        addTask("days", todayKey, Object.assign({}, x.task, { done: false, doneAt: null }));
       }
       (touched[iso(x.date)] = touched[iso(x.date)] || []).push(x.task.id);
     });
@@ -936,30 +1266,35 @@ const db = initializeFirestore(fbApp, {
     var days = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate();
     for (var i = 0; i < lead; i++) el.calGrid.appendChild(document.createElement("i"));
     for (var n = 1; n <= days; n++) (function (date) {
-      var list = peekDay(iso(date));
+      var list = dayItems(iso(date));
       var done = list.filter(function (t) { return t.done; }).length;
       var cell = document.createElement("button");
       cell.type = "button";
       cell.className = "cal-cell num" + (list.length ? " has" : "") + (sameDay(date, today) ? " today" : "");
-      cell.style.setProperty("--dot", DEEP[dow(date)]);
-      cell.style.setProperty("--dot-soft", PAPER[dow(date)]);
       cell.setAttribute("aria-selected", iso(date) === selCal ? "true" : "false");
       cell.setAttribute("aria-label", fmtFull(date) +
         (list.length ? " 할 일 " + list.length + "개 중 " + done + "개 완료" : " 기록 없음"));
-      cell.innerHTML = date.getDate() + "<i></i>";
+      cell.innerHTML = date.getDate() + '<span class="dots">' + grouped(list).map(function (g) {
+        return '<b class="c-' + (g.cat ? g.cat.id : "none") + '"></b>';
+      }).join("") + "</span>";
       cell.addEventListener("click", function () { pick(date); rerender(); });
       el.calGrid.appendChild(cell);
     })(new Date(calMonth.getFullYear(), calMonth.getMonth(), n));
   }
 
   function addTask(kind, key, task) {
-    (kind === "weekly" ? weeklyOf(key) : dayOf(key)).push(task);
+    var map = state[kind];
+    if (!map[key]) map[key] = [];
+    map[key].push(task);
     save();
     pushAdd(kind, key, task);
   }
 
-  function addToDay(text) {
-    addTask("days", iso(addDays(weekStart, selDay)), { id: uid(), text: text, done: false, doneAt: null });
+  function addToDay(text, cat, src) {
+    var t = { id: uid(), text: text, done: false, doneAt: null };
+    setCat(t, cat);
+    if (src) t.src = src;
+    addTask("days", iso(current()), t);
     rerender();
   }
 
@@ -979,7 +1314,8 @@ const db = initializeFirestore(fbApp, {
     renderSheet();
     renderTabs();
     renderDaily();
-    if (week) renderWeekly(); else renderCalendar();
+    el.routines.hidden = week;
+    if (week) renderWeekly(); else { renderCalendar(); renderRoutines(); }
   }
 
   /* ---------- 이벤트 ---------- */
@@ -1017,11 +1353,21 @@ const db = initializeFirestore(fbApp, {
 
   el.weeklyEdit.addEventListener("click", function () { weeklyEditing = !weeklyEditing; rerender(); });
 
+  var dailyCat = bindCats(el.dailyCats, "weekly-todo-cat-day");
+  var weeklyCat = bindCats(el.weeklyCats, "weekly-todo-cat-week");
+  [["", "↻ 반복 안 함"]].concat(EVERY).forEach(function (x) { el.repeat.add(new Option(x[1], x[0])); });
+  el.repeat.addEventListener("change", function () {
+    el.repeat.classList.toggle("on", !!el.repeat.value);
+    el.dailyInput.focus();
+  });
+
   el.weeklyForm.addEventListener("submit", function (e) {
     e.preventDefault();
     var text = el.weeklyInput.value.trim();
     if (!text) return;
-    addTask("weekly", iso(weekStart), { id: uid(), text: text });
+    var task = { id: uid(), text: text };
+    setCat(task, weeklyCat());
+    addTask("weekly", iso(weekStart), task);
     el.weeklyInput.value = "";
     el.weeklyInput.focus();
     rerender();
@@ -1031,7 +1377,18 @@ const db = initializeFirestore(fbApp, {
     e.preventDefault();
     var text = el.dailyInput.value.trim();
     if (!text) return;
-    addToDay(text);
+    if (el.repeat.value) {
+      var rt = { id: uid(), text: text, every: el.repeat.value, start: iso(current()) };
+      setCat(rt, dailyCat());
+      addTask("routines", "all", rt);
+      el.repeat.value = "";
+      el.repeat.classList.remove("on");
+      if (!userId) makeRoutines();         // 로그인 상태에서는 저장이 끝난 뒤 자동으로 만들어진다
+      rerender();
+      toast(fmtMD(current()) + "부터 " + everyName(rt.every) + " 반복해요.", []);
+    } else {
+      addToDay(text, dailyCat());
+    }
     el.dailyInput.value = "";
     el.dailyInput.focus();
   });
@@ -1093,6 +1450,7 @@ const db = initializeFirestore(fbApp, {
       pick(today);
       calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     }
+    makeRoutines();
     rerender();
   }
   setInterval(checkToday, 30000);
