@@ -7,616 +7,300 @@
 
 <!-- 홈 화면 앱(PWA) -->
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#f4f4f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#131316" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="themeColor" content="#F6C8D5">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="투두">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 글꼴을 기다리느라 앱이 늦게 뜨지 않도록 나중에 적용한다 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500..900&family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" media="print" onload="this.media='all'">
 <style>
   :root {
-    --bg: #f4f4f7;
-    --card: #ffffff;
-    --text: #1c1c20;
-    --text-dim: #6b6b78;
-    --text-faint: #a8a8b5;
-    --line: #e6e6ec;
-    --accent: #4f46e5;
-    --accent-soft: #eeecfd;
-    --accent-text: #ffffff;
-    --danger: #d24b4b;
-    --shadow: 0 1px 3px rgba(20, 20, 40, .06), 0 8px 24px rgba(20, 20, 40, .05);
-    --radius: 14px;
+    color-scheme: light dark;
+    --paper: #F6C8D5;          /* 오늘의 색 — 요일마다 스크립트가 바꾼다 */
+    --deep: #A83A5B;           /* 같은 색의 진한 버전 (글씨용) */
+    --on-paper: #2E2A36;
+    --bg: #ffffff;
+    --ink: #2E2A36;
+    --dim: #6b6b6b;
+    --line: #dadada;
+    --soft: #ececec;
+    --accent: var(--deep);
   }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #131316;
-      --card: #1c1c21;
-      --text: #ededf2;
-      --text-dim: #9a9aa8;
-      --text-faint: #66666f;
-      --line: #2c2c33;
-      --accent: #8b83f7;
-      --accent-soft: #26243a;
-      --accent-text: #17151f;
-      --danger: #e97070;
-      --shadow: 0 1px 3px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
-    }
+    :root { --bg: #1b1a20; --ink: #efedf3; --dim: #a5a2ae; --line: #3a3843; --soft: #2c2a33; --accent: var(--paper); }
   }
-
-  * { box-sizing: border-box; }
-  /* 작성자 스타일이 브라우저 기본 [hidden] 규칙을 덮어쓰므로 명시적으로 지정 */
+  * { box-sizing: border-box; min-width: 0; }
   [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0;
     background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard",
-                 "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
-    font-size: 16px;
-    line-height: 1.5;
+    color: var(--ink);
+    font: 16px/1.5 "Noto Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
     -webkit-font-smoothing: antialiased;
-    overscroll-behavior-y: contain;       /* 홈화면 앱에서 당겨서 새로고침 방지 */
+    overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
   }
-  button, .tab, .check, .seg button, .cal-cell { -webkit-user-select: none; user-select: none; }
-
   button, input { font: inherit; color: inherit; }
-  button { cursor: pointer; border: none; background: none; }
+  button { cursor: pointer; border: 0; background: none; padding: 0; -webkit-user-select: none; user-select: none; }
+  input { border-radius: 0; }
+  input::placeholder { color: var(--dim); opacity: 1; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .num { font-family: Archivo, "Noto Sans KR", sans-serif; font-weight: 800; font-stretch: 90%; }
 
-  .wrap {
-    max-width: 680px;
-    margin: 0 auto;
-    padding: calc(20px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));
-  }
-
-  header { padding: 6px 4px 16px; }
-  header h1 { margin: 0; font-size: 1.5rem; letter-spacing: -.02em; }
-
-  .acct { margin-top: 10px; }
-  .gbtn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 14px 8px 10px;
-    border-radius: 99px;
-    background: var(--card);
-    box-shadow: var(--shadow);
-    font-size: .86rem;
-    font-weight: 600;
-    color: var(--text);
-  }
-  .gbtn .gmark {
-    display: grid;
-    place-items: center;
-    width: 20px; height: 20px;
-    border-radius: 99px;
-    background: linear-gradient(135deg, #4285f4 0%, #34a853 50%, #ea4335 100%);
-    color: #fff;
-    font-size: .72rem;
-    font-weight: 800;
-  }
-  .acct-on { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .82rem; }
-  .acct-on .who { color: var(--text-dim); overflow-wrap: anywhere; }
-  .sync { display: inline-flex; align-items: center; gap: 5px; color: var(--text-faint); }
-  .sync::before {
-    content: "";
-    width: 6px; height: 6px;
-    border-radius: 99px;
-    background: var(--text-faint);
-  }
-  .sync.ok::before { background: #2fa96b; }
-  .sync.warn::before { background: #e0912f; }
-  .linkbtn { color: var(--text-faint); font-size: .8rem; text-decoration: underline; padding: 2px; }
-  .linkbtn:hover { color: var(--danger); }
-  .acct-hint { margin: 8px 0 0; font-size: .76rem; color: var(--text-faint); }
-  .warn-box {
-    margin: 0 0 12px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--accent-soft);
-    color: var(--text-dim);
-    font-size: .8rem;
-    line-height: 1.45;
-  }
-  .token-box {
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--bg);
-    color: var(--text);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: .74rem;
-    line-height: 1.5;
-    resize: vertical;
-    outline: none;
-    overflow-wrap: anywhere;
-  }
-  .token-box:focus { border-color: var(--accent); }
-
-  /* ---- 상단 뷰 전환 ---- */
-  .seg {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
-    background: var(--card);
-    padding: 4px;
-    border-radius: 12px;
-    box-shadow: var(--shadow);
-    margin-bottom: 16px;
-  }
-  .seg button {
-    padding: 9px 0;
-    border-radius: 9px;
-    font-size: .93rem;
-    font-weight: 600;
-    color: var(--text-dim);
-  }
-  .seg button[aria-selected="true"] { background: var(--accent); color: var(--accent-text); }
-
-  .card {
-    background: var(--card);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    padding: 18px 16px;
-    margin-bottom: 18px;
-  }
-  .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
-  .card-head h2 { margin: 0; font-size: 1.02rem; letter-spacing: -.01em; }
-  .card-head.collapsed { margin-bottom: 0; }
-  .fold {
-    display: flex; align-items: center; gap: 6px;
-    margin: -6px -8px; padding: 6px 8px;
-    border-radius: 10px;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .fold:hover { background: var(--bg); }
-  .fold .chev {
-    font-size: .72rem;
-    color: var(--text-dim);
-    transition: transform .18s ease;
-  }
-  .fold[aria-expanded="false"] .chev { transform: rotate(-90deg); }
-  @media (prefers-reduced-motion: reduce) { .fold .chev { transition: none; } }
-  .badge {
-    margin-left: auto;
-    font-size: .78rem;
-    color: var(--text-dim);
-    background: var(--bg);
-    border-radius: 99px;
-    padding: 3px 10px;
-    white-space: nowrap;
-  }
-
-  /* ---- 기간 이동 (주 / 월) ---- */
-  .nav { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; }
-  .nav .arrow {
-    flex: none;
-    width: 36px; height: 36px;
-    border-radius: 10px;
-    background: var(--card);
-    box-shadow: var(--shadow);
-    color: var(--text-dim);
-    font-size: 1rem;
-  }
-  .nav .arrow:hover { color: var(--accent); }
-  .nav .label { flex: 1; text-align: center; font-weight: 600; font-size: .97rem; }
-  .nav .label small { display: block; font-weight: 500; font-size: .74rem; color: var(--text-faint); }
-  .nav .today-btn {
-    flex: none;
-    padding: 8px 11px;
-    border-radius: 10px;
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-size: .8rem;
-    font-weight: 600;
-  }
-
-  /* ---- 입력 줄 ---- */
-  .add-row { display: flex; gap: 8px; }
-  .add-row input {
-    flex: 1;
-    min-width: 0;
-    padding: 11px 13px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--bg);
-    outline: none;
-  }
-  .add-row input:focus { border-color: var(--accent); background: var(--card); }
-  .add-row input::placeholder { color: var(--text-faint); }
-  .add-row button {
-    flex: none;
-    padding: 0 16px;
-    border-radius: 10px;
-    background: var(--accent);
-    color: var(--accent-text);
-    font-weight: 600;
-    font-size: .92rem;
-  }
-  .add-row button:active { opacity: .8; }
-
-  /* ---- 목록 ---- */
-  .list { list-style: none; margin: 14px 0 0; padding: 0; }
-  .list:empty { margin: 0; }
-  .item {
+  /* ---- 일력 (왼쪽 / 폰에서는 위쪽) ---- */
+  .sheet-day {
+    background: var(--paper);
+    color: var(--on-paper);
+    padding: calc(20px + env(safe-area-inset-top)) 18px 16px;
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 11px 2px;
-    border-top: 1px solid var(--line);
+    flex-direction: column;
+    gap: 12px;
+    transition: background-color .35s;
   }
-  .item:first-child { border-top: none; }
-  .item .txt { flex: 1; min-width: 0; overflow-wrap: anywhere; padding-top: 1px; cursor: text; }
+  .sheet-day :focus-visible { outline-color: var(--on-paper); }
+  .bar { display: flex; align-items: center; justify-content: space-between; }
+  .seg { display: flex; gap: 4px; padding: 2px; border-radius: 24px; background: var(--on-paper); }
+  .seg button { min-height: 44px; padding: 0 20px; border-radius: 22px; font-size: 15px; font-weight: 700; color: #fff; }
+  .seg button[aria-selected="true"] { background: #fff; color: var(--on-paper); }
+  .arrows { display: flex; }
+  .arrow { width: 44px; height: 44px; display: grid; place-items: center; }
+  .arrow svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
-  .edit-input {
-    flex: 1;
-    min-width: 0;
-    padding: 6px 9px;
-    margin: -6px 0;
-    border: 1px solid var(--accent);
-    border-radius: 8px;
-    background: var(--card);
-    outline: none;
-  }
+  .verse { font-family: "Gowun Batang", "AppleMyungjo", serif; }
+  .verse p { margin: 0; font-size: 16px; line-height: 1.6; word-break: keep-all; text-wrap: pretty; }
+  .verse .ref { margin-top: 4px; font-size: 14px; font-weight: 700; }
 
-  .check {
-    flex: none;
-    width: 22px; height: 22px;
-    margin-top: 1px;
-    border: 2px solid var(--line);
-    border-radius: 7px;
-    display: grid;
-    place-items: center;
-    transition: background .15s, border-color .15s;
-  }
-  .check svg { width: 12px; height: 12px; stroke: var(--accent-text); stroke-width: 3.2; fill: none; opacity: 0; }
-  .item.done .check { background: var(--accent); border-color: var(--accent); }
-  .item.done .check svg { opacity: 1; }
-  .item.done .txt {
-    text-decoration: line-through;
-    text-decoration-thickness: 1.5px;
-    color: var(--text-faint);
-  }
+  .date { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; column-gap: 12px; align-items: end; }
+  .big { grid-row: 1 / 3; font-size: 168px; line-height: .8; letter-spacing: -.06em; margin-left: -.03em; padding-top: 8px; }
+  .when { text-align: right; font-size: 24px; font-weight: 900; line-height: 1.25; }
+  .when span { display: block; }
+  .left { text-align: right; font-weight: 700; }
+  .meter { display: none; height: 10px; border: 2px solid var(--on-paper); }
+  .meter i { display: block; height: 100%; width: 0; background: var(--on-paper); transition: width .25s; }
 
-  .icon-btn {
-    flex: none;
-    width: 30px; height: 30px;
-    margin-top: -3px;
-    border-radius: 8px;
-    color: var(--text-faint);
-    font-size: .95rem;
-    line-height: 1;
-  }
-  .icon-btn:hover { color: var(--accent); background: var(--bg); }
-  .icon-btn.del:hover { color: var(--danger); }
-
-  .empty { margin: 16px 0 4px; text-align: center; color: var(--text-faint); font-size: .88rem; }
-  .hint { margin: 12px 0 0; text-align: center; color: var(--text-faint); font-size: .76rem; }
-
-  /* ---- 요일 탭 ---- */
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 5px;
-    background: var(--bg);
-    padding: 5px;
-    border-radius: 12px;
-  }
+  .tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; background: #fff; border-radius: 16px; padding: 5px; }
   .tab {
-    padding: 7px 0 6px;
-    border-radius: 9px;
-    font-size: .8rem;
-    font-weight: 600;
-    color: var(--text-dim);
-    text-align: center;
+    min-height: 70px;
+    border-radius: 13px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 14px; font-weight: 500;
     position: relative;
   }
-  .tab .d { display: block; font-size: .95rem; margin-top: 1px; }
-  .tab[aria-selected="true"] { background: var(--card); color: var(--accent); box-shadow: 0 1px 2px rgba(20, 20, 40, .1); }
-  .tab .dot {
-    display: block;
-    width: 4px; height: 4px;
-    border-radius: 99px;
-    background: var(--accent);
-    margin: 3px auto 0;
-    opacity: 0;
-  }
-  .tab.has-items .dot { opacity: .55; }
-  .tab.all-done .dot { opacity: 1; }
-  .tab.is-today::after {
-    content: "";
-    position: absolute;
-    top: 4px; right: 6px;
-    width: 5px; height: 5px;
-    border-radius: 99px;
-    background: var(--danger);
-  }
+  .tab .num { font-size: 19px; line-height: 1; }
+  .tab::after { content: ""; width: 5px; height: 5px; border-radius: 5px; }
+  .tab.has-items::after { background: currentColor; opacity: .45; }
+  .tab.is-today { box-shadow: inset 0 0 0 2px var(--on-paper); }
+  .tab[aria-selected="true"] { background: var(--on-paper); color: #fff; }
 
-  .add-btn {
-    width: 100%;
-    margin-top: 14px;
-    padding: 12px;
-    border: 1.5px dashed var(--line);
-    border-radius: 11px;
-    color: var(--accent);
-    font-weight: 600;
-    font-size: .93rem;
-  }
-  .add-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+  /* ---- 할 일 (오른쪽 / 폰에서는 아래쪽) ---- */
+  main { padding: 18px 18px calc(32px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+  .head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 44px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.15; }
+  h2 { margin: 0; font-size: 20px; font-weight: 900; line-height: 1.2; }
+  .text-btn { min-height: 44px; font-weight: 700; color: var(--accent); }
+  .status { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .sync { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--dim); }
+  .sync:empty { display: none; }
+  .sync::before { content: ""; width: 7px; height: 7px; border-radius: 7px; background: var(--dim); }
+  .sync.ok::before { background: #2fa96b; }
+  .sync.warn::before { background: #e0912f; }
+  .gbtn { min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 22px; font-size: 15px; font-weight: 700; }
 
-  /* ---- 달력 ---- */
-  .cal-head, .cal-grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-  }
-  .cal-head { margin-bottom: 6px; }
-  .cal-head span { text-align: center; font-size: .74rem; color: var(--text-faint); font-weight: 600; }
-  .cal-head span.sun { color: var(--danger); }
-  .cal-cell {
-    aspect-ratio: 1 / 1;
-    border-radius: 10px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    font-size: .85rem;
-    color: var(--text);
-    background: transparent;
-  }
-  .cal-cell.pad { visibility: hidden; }
-  .cal-cell.other { color: var(--text-faint); }
-  .cal-cell.today { font-weight: 700; color: var(--danger); }
-  .cal-cell[aria-selected="true"] { background: var(--accent); color: var(--accent-text); font-weight: 700; }
-  .cal-cell .mark {
-    width: 6px; height: 6px;
-    border-radius: 99px;
-    background: transparent;
-    border: 1.5px solid transparent;
-  }
-  .cal-cell.has .mark { border-color: var(--text-faint); }
-  .cal-cell.part .mark { background: var(--accent); opacity: .45; border-color: transparent; }
-  .cal-cell.full .mark { background: var(--accent); border-color: transparent; }
-  .cal-cell[aria-selected="true"] .mark { background: var(--accent-text); border-color: var(--accent-text); }
+  .add-row { display: flex; gap: 8px; }
+  .add-row input, .add-row button { border: 0; border-bottom: 3px solid var(--ink); background: transparent; }
+  .add-row input { flex: 1; min-height: 58px; padding: 0; font-size: 19px; font-weight: 700; }
+  .add-row input:focus { outline: none; border-bottom-color: var(--accent); }
+  .add-row button { flex: none; min-height: 58px; padding: 0 8px; font-weight: 700; }
+  .add-row.small input, .add-row.small button { min-height: 46px; border-bottom-width: 2px; font-size: 16px; }
+  .add-row.small input { font-weight: 400; }
 
-  .detail-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
-  .detail-head h3 { margin: 0; font-size: 1rem; }
-  .arch { list-style: none; margin: 12px 0 0; padding: 0; }
-  .arch li {
-    display: flex;
-    align-items: flex-start;
-    gap: 9px;
-    padding: 9px 2px;
-    border-top: 1px solid var(--line);
-  }
-  .arch li:first-child { border-top: none; }
-  .arch .mk { flex: none; width: 18px; text-align: center; color: var(--accent); font-size: .9rem; padding-top: 1px; }
-  .arch li.undone .mk { color: var(--text-faint); }
-  .arch .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .arch li.undone .t { color: var(--text-dim); }
-  .arch .when { flex: none; font-size: .74rem; color: var(--text-faint); padding-top: 3px; }
-  .goto {
-    width: 100%;
-    margin-top: 14px;
-    padding: 11px;
-    border-radius: 11px;
-    background: var(--bg);
-    color: var(--accent);
-    font-weight: 600;
-    font-size: .88rem;
-  }
+  .carry { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
+  .carry strong { font-weight: 400; }
+  .carry ul { display: contents; list-style: none; }
+  .carry li button { min-height: 44px; font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+  .carry li small { font-size: 14px; color: var(--dim); }
+  .carry .acts { margin-left: auto; display: flex; gap: 16px; }
+  .carry .dim { color: var(--dim); font-weight: 400; }
 
-  /* ---- 선택 시트 ---- */
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(10, 10, 20, .45);
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    z-index: 20;
-  }
-  .sheet {
-    width: 100%;
-    max-width: 520px;
-    max-height: 86vh;
-    display: flex;
-    flex-direction: column;
-    background: var(--card);
-    border-radius: 18px 18px 0 0;
-    padding: 6px 16px calc(18px + env(safe-area-inset-bottom));
-    animation: rise .2s ease-out;
-  }
-  @keyframes rise { from { transform: translateY(18px); opacity: .4; } }
-  .grip { width: 38px; height: 4px; border-radius: 99px; background: var(--line); margin: 6px auto 12px; }
-  .sheet-head { display: flex; align-items: center; margin-bottom: 12px; }
-  .sheet-head h3 { margin: 0; font-size: 1.02rem; }
-  .sheet-head button { margin-left: auto; color: var(--text-dim); font-size: .88rem; padding: 6px 8px; margin-right: -8px; }
-  .sheet-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
-  .label { font-size: .78rem; font-weight: 600; color: var(--text-faint); letter-spacing: .02em; margin: 18px 0 8px; }
-  .pick {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    text-align: left;
-    padding: 12px;
-    margin-bottom: 6px;
-    border-radius: 11px;
-    background: var(--bg);
-    overflow-wrap: anywhere;
-  }
-  .pick:hover:not([disabled]) { background: var(--accent-soft); }
-  .pick .plus { flex: none; color: var(--accent); font-weight: 700; }
-  .pick[disabled] { color: var(--text-faint); cursor: default; }
-  .pick[disabled] .plus { color: var(--text-faint); }
-  .pick .tag { margin-left: auto; flex: none; font-size: .76rem; color: var(--text-faint); }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .item { display: flex; align-items: center; gap: 10px; min-height: 58px; border-bottom: 1px solid var(--line); }
+  .item .txt { flex: 1; padding: 10px 0; font-size: 18px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; cursor: text; }
+  .item.done .txt { text-decoration: line-through; color: var(--dim); }
+  .item .at { flex: none; font-size: 14px; color: var(--dim); }
+  .check { flex: none; width: 44px; height: 44px; display: flex; align-items: center; }
+  .check span { width: 26px; height: 26px; border: 2px solid var(--ink); border-radius: 50%; display: grid; place-items: center; }
+  .check svg { width: 14px; height: 14px; fill: none; stroke: var(--on-paper); stroke-width: 3; opacity: 0; }
+  .item.done .check span { background: var(--paper); border-color: var(--paper); }
+  .item.done .check svg { opacity: 1; }
+  .icon-btn { flex: none; width: 40px; height: 44px; color: var(--dim); font-size: 15px; }
+  .icon-btn:hover { color: var(--ink); }
+  .edit-input { flex: 1; min-height: 44px; padding: 0 10px; border: 2px solid var(--ink); border-radius: 8px; background: var(--bg); font-size: 18px; font-weight: 700; }
+  .empty { margin: 20px 0; color: var(--dim); font-size: 17px; }
 
-  /* ---- 못 끝낸 일 ---- */
-  .carry {
-    margin-top: 14px;
-    padding: 12px 14px;
-    border-radius: 11px;
-    background: var(--accent-soft);
+  .weekly { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .weekly .head { justify-content: space-between; }
+  .weekly .empty { margin: 0; font-size: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    min-height: 46px; padding: 8px 18px; border: 2px solid var(--ink); border-radius: 23px;
+    font-weight: 700; text-align: left; overflow-wrap: anywhere;
   }
-  .carry-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: .86rem; }
-  .carry-head strong { margin-right: auto; }
-  .carry-btn { padding: 4px 6px; color: var(--accent); font-size: .82rem; font-weight: 600; white-space: nowrap; }
-  .carry-btn:hover { text-decoration: underline; }
-  .carry-btn.dim { color: var(--text-dim); font-weight: 500; }
-  .carry-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 190px; overflow-y: auto; }
-  .carry-list li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; font-size: .9rem; }
-  .carry-list .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .carry-list .from { flex: none; font-size: .76rem; color: var(--text-dim); }
+  .chip:hover { background: var(--paper); color: var(--on-paper); }
+  .chip[disabled] { border-color: var(--soft); background: var(--soft); color: var(--dim); cursor: default; }
 
-  .tabs + .add-row { margin-top: 14px; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .cal > span { text-align: center; font-size: 14px; color: var(--dim); padding-bottom: 4px; }
+  .cal-cell { min-height: 50px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 18px; }
+  .cal-cell i { width: 6px; height: 6px; border-radius: 6px; }
+  .cal-cell.has i { background: var(--dot); }
+  .cal-cell.today { box-shadow: inset 0 0 0 2px var(--ink); }
+  .cal-cell[aria-selected="true"] { background: var(--paper); color: var(--on-paper); }
+  @media (prefers-color-scheme: dark) { .cal-cell.has i { background: var(--dot-soft); } .cal-cell[aria-selected="true"] i { background: var(--dot); } }
 
-  /* ---- 넓은 화면(맥북): 두 칸으로 나란히 ---- */
+  #viewCal { order: -1; }
+  footer { margin-top: 20px; font-size: 14px; color: var(--dim); }
+  footer p { margin: 0; }
+  .acct-on { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+  .acct-on .who { overflow-wrap: anywhere; }
+  .linkbtn { min-height: 44px; text-decoration: underline; }
+
+  /* ---- 위젯 토큰 창 ---- */
+  .backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(20, 18, 26, .5); display: grid; place-items: center; padding: 16px; }
+  .sheet { width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto; background: var(--bg); border-radius: 18px; padding: 18px; }
+  .grip { display: none; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+  .sheet-head h3 { margin: 0; font-size: 18px; }
+  .sheet-head button { min-height: 44px; padding: 0 8px; }
+  .warn-box { margin: 8px 0 12px; font-size: 15px; }
+  .token-box { width: 100%; padding: 10px 12px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: 13px/1.5 ui-monospace, Menlo, monospace; resize: vertical; overflow-wrap: anywhere; }
+  .add-btn { width: 100%; min-height: 48px; margin-top: 10px; border-radius: 24px; background: var(--ink); color: var(--bg); font-weight: 700; }
+  .hint { margin: 12px 0 0; font-size: 14px; color: var(--dim); }
+
+  /* ---- 넓은 화면 (맥북) ---- */
   @media (min-width: 820px) {
-    .wrap {
-      max-width: 1120px;
-      padding: 28px 28px 48px;
-      display: grid;
-      grid-template-columns: auto 220px minmax(0, 1fr);
-      align-items: center;
-      column-gap: 24px;
-    }
-    header { display: contents; }
-    header h1 { grid-column: 1; grid-row: 1; }
-    .seg { grid-column: 2; grid-row: 1; margin: 0; }
-    .acct { grid-column: 3; grid-row: 1; margin: 0; justify-self: end; text-align: right; }
-    .acct-on { justify-content: flex-end; }
-    .acct-hint { margin-top: 6px; }
-    #viewWeek, #viewCal {
-      grid-column: 1 / -1;
-      margin-top: 24px;
-      display: grid;
-      align-items: start;
-      column-gap: 20px;
-    }
-    #viewWeek { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-    #viewCal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    #viewWeek > .nav, #viewCal > .nav { grid-column: 1 / -1; }
-    .card { padding: 22px 22px; }
+    .app { display: grid; grid-template-columns: 2fr 3fr; min-height: 100vh; background: linear-gradient(var(--paper), var(--paper)) 0 0 / 40% 100% no-repeat; }
+    .sheet-day { position: sticky; top: 0; align-self: start; min-height: 100vh; padding: 28px 32px; }
+    .verse { margin: auto 0; padding: 10px 0; }
+    .verse p { font-size: clamp(17px, 1.5vw, 19px); }
+    .verse .ref { font-size: 15px; }
+    .date { display: flex; flex-direction: column; align-items: stretch; }
+    .when { order: -1; text-align: left; font-size: 30px; line-height: 1.2; }
+    .when span { display: inline; }
+    .big { font-size: clamp(180px, min(38vh, 27vw), 360px); line-height: .82; margin-left: -.04em; padding: 12px 0 16px; }
+    .left { text-align: left; font-size: 20px; }
+    .meter { display: block; }
+    .tabs { margin-top: auto; border-radius: 18px; padding: 6px; }
+    .tab .num { font-size: 20px; }
+    main { padding: 32px clamp(28px, 4vw, 56px) 28px; gap: 16px; max-width: 980px; width: 100%; }
+    h1 { font-size: 32px; }
+    .add-row:not(.small) input { min-height: 64px; font-size: 24px; }
+    .add-row:not(.small) button { min-height: 64px; font-size: 18px; }
+    .item { min-height: 64px; }
+    .item .txt { font-size: 20px; }
+    .weekly { margin-top: auto; padding-top: 24px; }
+    .weekly .small { max-width: 420px; }
+    .cal-cell { min-height: 64px; font-size: 20px; }
+    .text-btn, .carry li button { white-space: nowrap; }
+    .carry li button { white-space: normal; }
   }
-
-  @media (min-width: 560px) {
-    .backdrop { align-items: center; padding: 20px; }
-    .sheet { border-radius: 18px; max-height: 78vh; padding: 18px 16px; }
-    .grip { display: none; }
-  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>주간 투두리스트</h1>
-    <div class="acct">
-      <button type="button" class="gbtn" id="signInBtn"><span class="gmark">G</span>Google로 로그인</button>
+<div class="app">
+  <section class="sheet-day" aria-label="날짜">
+    <div class="bar">
+      <div class="seg" role="tablist" aria-label="화면 전환">
+        <button type="button" id="segWeek" role="tab" aria-selected="true">주간</button>
+        <button type="button" id="segCal" role="tab" aria-selected="false">달력</button>
+      </div>
+      <div class="arrows">
+        <button type="button" class="arrow" id="prevWeek" aria-label="지난 주"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3L5 9l6 6"/></svg></button>
+        <button type="button" class="arrow" id="nextWeek" aria-label="다음 주"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 3l6 6-6 6"/></svg></button>
+      </div>
+    </div>
+    <div class="verse">
+      <p id="verseText"></p>
+      <p class="ref" id="verseRef"></p>
+    </div>
+    <div class="date">
+      <div class="big num" id="bigNum" aria-hidden="true"></div>
+      <div class="when" id="bigWhen"></div>
+      <div class="left" id="leftText"></div>
+    </div>
+    <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="요일 선택"></div>
+  </section>
+
+  <main>
+    <div class="head">
+      <h1 id="dayTitle">오늘 할 일</h1>
+      <button type="button" class="text-btn" id="goToday" hidden>오늘로 가기</button>
+      <div class="status">
+        <span class="sync" id="syncText"></span>
+        <button type="button" class="gbtn" id="signInBtn">Google로 로그인</button>
+      </div>
+    </div>
+
+    <section id="viewCal" hidden>
+      <div class="bar">
+        <h2 id="monthLabel"></h2>
+        <div class="arrows">
+          <button type="button" class="arrow" id="prevMonth" aria-label="지난 달"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3L5 9l6 6"/></svg></button>
+          <button type="button" class="arrow" id="nextMonth" aria-label="다음 달"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 3l6 6-6 6"/></svg></button>
+        </div>
+      </div>
+      <div class="cal" id="calGrid"></div>
+    </section>
+
+    <form class="add-row" id="dailyForm">
+      <input id="dailyInput" type="text" maxlength="120" autocomplete="off" enterkeyhint="done"
+             placeholder="할 일을 적고 엔터" aria-label="이 날 할 일 입력">
+      <button type="submit">추가</button>
+    </form>
+    <div class="carry" id="carry" hidden>
+      <strong id="carryTitle"></strong>
+      <ul id="carryList"></ul>
+      <div class="acts">
+        <button type="button" class="text-btn dim" id="carryHide">오늘은 숨기기</button>
+        <button type="button" class="text-btn" id="carryAll">모두 오늘로</button>
+      </div>
+    </div>
+    <div>
+      <ul class="list" id="dailyList"></ul>
+      <p class="empty" id="dailyEmpty"></p>
+    </div>
+
+    <section class="weekly" id="weekly">
+      <div class="head">
+        <h2 id="weeklyTitle">이번 주 할 일</h2>
+        <button type="button" class="text-btn" id="weeklyEdit" aria-pressed="false">고치기</button>
+      </div>
+      <div class="chips" id="weeklyChips"></div>
+      <ul class="list" id="weeklyList" hidden></ul>
+      <p class="empty" id="weeklyEmpty">이번 주에 할 일을 적어두면, 눌러서 그날 할 일로 담을 수 있어요.</p>
+      <form class="add-row small" id="weeklyForm">
+        <input id="weeklyInput" type="text" maxlength="120" autocomplete="off" enterkeyhint="done"
+               placeholder="이번 주에 할 일" aria-label="주간 할 일 입력">
+        <button type="submit">추가</button>
+      </form>
+    </section>
+
+    <footer>
+      <p id="acctHint">로그인하면 폰과 맥북에서 같은 목록을 볼 수 있어요.</p>
       <div class="acct-on" id="acctOn" hidden>
         <span class="who" id="acctWho"></span>
-        <span class="sync" id="syncText"></span>
         <button type="button" class="linkbtn" id="widgetBtn">위젯 연결</button>
         <button type="button" class="linkbtn" id="signOutBtn">로그아웃</button>
       </div>
-      <p class="acct-hint" id="acctHint">로그인하면 폰과 PC에서 같은 목록을 볼 수 있어요.</p>
-    </div>
-  </header>
-
-  <div class="seg" role="tablist" aria-label="화면 전환">
-    <button type="button" id="segWeek" role="tab" aria-selected="true">주간</button>
-    <button type="button" id="segCal" role="tab" aria-selected="false">달력</button>
-  </div>
-
-  <!-- ============ 주간 화면 ============ -->
-  <div id="viewWeek">
-    <div class="nav">
-      <button type="button" class="arrow" id="prevWeek" aria-label="지난 주">‹</button>
-      <div class="label" id="weekLabel"></div>
-      <button type="button" class="arrow" id="nextWeek" aria-label="다음 주">›</button>
-      <button type="button" class="today-btn" id="thisWeek">오늘</button>
-    </div>
-
-    <section class="card">
-      <div class="card-head" id="weeklyHead">
-        <button type="button" class="fold" id="weeklyFold"
-                aria-expanded="true" aria-controls="weeklyBody">
-          <span class="chev" aria-hidden="true">▼</span>
-          <h2 id="weeklyTitle">이번 주 할 일</h2>
-        </button>
-        <span class="badge" id="weeklyBadge">0개</span>
-      </div>
-      <div id="weeklyBody">
-        <form class="add-row" id="weeklyForm">
-          <input id="weeklyInput" type="text" maxlength="120" autocomplete="off"
-                 placeholder="예: 기획서 초안 쓰기" aria-label="주간 할 일 입력">
-          <button type="submit">추가</button>
-        </form>
-        <ul class="list" id="weeklyList"></ul>
-        <p class="empty" id="weeklyEmpty">아직 등록된 주간 할 일이 없어요.</p>
-        <p class="hint" id="weeklyHint">항목을 누르거나 ✎ 를 눌러 내용을 고칠 수 있어요.</p>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-head">
-        <h2 id="dayTitle">요일별 할 일</h2>
-        <span class="badge" id="dayBadge">0 / 0 완료</span>
-      </div>
-      <div class="tabs" id="tabs" role="tablist" aria-label="요일 선택"></div>
-      <form class="add-row" id="dailyForm">
-        <input id="dailyInput" type="text" maxlength="120" autocomplete="off"
-               placeholder="할 일을 적고 엔터" aria-label="이 날 할 일 입력">
-        <button type="submit">추가</button>
-      </form>
-      <div class="carry" id="carry" hidden>
-        <div class="carry-head">
-          <strong id="carryTitle"></strong>
-          <button type="button" class="carry-btn" id="carryAll">모두 오늘로 옮기기</button>
-          <button type="button" class="carry-btn dim" id="carryHide">오늘은 숨기기</button>
-        </div>
-        <ul class="carry-list" id="carryList"></ul>
-      </div>
-      <ul class="list" id="dailyList"></ul>
-      <p class="empty" id="dailyEmpty"></p>
-      <button class="add-btn" id="openPicker">주간 목록에서 가져오기</button>
-    </section>
-  </div>
-
-  <!-- ============ 달력 화면 ============ -->
-  <div id="viewCal" hidden>
-    <div class="nav">
-      <button type="button" class="arrow" id="prevMonth" aria-label="지난 달">‹</button>
-      <div class="label" id="monthLabel"></div>
-      <button type="button" class="arrow" id="nextMonth" aria-label="다음 달">›</button>
-      <button type="button" class="today-btn" id="thisMonth">오늘</button>
-    </div>
-
-    <section class="card">
-      <div class="cal-head">
-        <span>월</span><span>화</span><span>수</span><span>목</span>
-        <span>금</span><span>토</span><span class="sun">일</span>
-      </div>
-      <div class="cal-grid" id="calGrid"></div>
-      <p class="hint">날짜를 누르면 그 날 한 일을 볼 수 있어요.</p>
-    </section>
-
-    <section class="card">
-      <div class="detail-head">
-        <h3 id="detailDate">날짜를 선택하세요</h3>
-        <span class="badge" id="detailBadge" hidden></span>
-      </div>
-      <ul class="arch" id="archList"></ul>
-      <p class="empty" id="archEmpty">이 날에는 기록된 할 일이 없어요.</p>
-      <button class="goto" id="gotoWeek" hidden>이 날짜가 있는 주로 이동</button>
-    </section>
-  </div>
+    </footer>
+  </main>
 </div>
 
 <!-- 위젯 연결 토큰 시트 -->
@@ -636,21 +320,6 @@
   </div>
 </div>
 
-<!-- 할 일 추가 시트 -->
-<div class="backdrop" id="backdrop" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-    <div class="grip"></div>
-    <div class="sheet-head">
-      <h3 id="sheetTitle">할 일 추가</h3>
-      <button type="button" id="closeSheet">닫기</button>
-    </div>
-    <div class="sheet-scroll">
-      <p class="label" id="pickLabel">주간 목록에서 선택</p>
-      <div id="pickList"></div>
-    </div>
-  </div>
-</div>
-
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
 import {
@@ -662,6 +331,7 @@ import {
   collection as fbCollection, doc as fbDoc, setDoc as fbSetDoc,
   deleteDoc as fbDeleteDoc, onSnapshot as fbOnSnapshot, arrayUnion as fbArrayUnion
 } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+import VERSES from "./verses.js";
 
 // 웹 API 키는 공개되어도 되는 식별자다. 실제 보호는 firestore.rules 의 보안 규칙이 한다.
 const firebaseConfig = {
@@ -686,7 +356,6 @@ const db = initializeFirestore(fbApp, {
   var DAY_NAMES = ["월", "화", "수", "목", "금", "토", "일"];
   var KEY = "weekly-todo-v2";
   var OLD_KEY = "weekly-todo-v1";
-  var FOLD_KEY = "weekly-todo-fold";
   var CARRY_KEY = "weekly-todo-carry-hidden";   // "오늘은 숨기기"를 누른 날짜
   var CARRY_DAYS = 7;                           // 못 끝낸 일을 며칠 전까지 찾아볼지
   var CHECK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="3.5,8.5 6.5,11.5 12.5,4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -735,13 +404,23 @@ const db = initializeFirestore(fbApp, {
   var calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
   var selCal = iso(today);              // 달력에서 선택된 날짜
   var view = "week";
-  var weeklyOpen = loadWeeklyOpen();    // 주간 할 일 카드를 펼쳐 두었는지 (기기별로 기억)
+  var weeklyEditing = false;            // 주간 목록을 고치는 중인지 (아니면 눌러서 담는 모양)
 
-  function loadWeeklyOpen() {
-    try { return localStorage.getItem(FOLD_KEY) !== "0"; } catch (e) { return true; }
+  // 요일별 색 (월~일): 종이색, 글씨용 진한 색
+  var PAPER = ["#C2DAEE", "#CCE0C3", "#F6E6AE", "#F9D0B8", "#F6C8D5", "#D9CFEE", "#C4E5DD"];
+  var DEEP = ["#2F6690", "#4B6E3A", "#7D6208", "#A04A22", "#A83A5B", "#6A4FA3", "#1F6F62"];
+  function dow(d) { return (d.getDay() + 6) % 7; }
+
+  // 주간·달력 어느 쪽에서든 "지금 보고 있는 날짜"는 하나다
+  function current() { return addDays(weekStart, selDay); }
+  function pick(d) {
+    weekStart = mondayOf(d);
+    selDay = dow(d);
+    selCal = iso(d);
   }
-  function saveWeeklyOpen() {
-    try { localStorage.setItem(FOLD_KEY, weeklyOpen ? "1" : "0"); } catch (e) {}
+  // 해마다 같은 날 같은 말씀이 나오도록 윤년(366일) 기준으로 순번을 센다
+  function verseOf(d) {
+    return VERSES[Math.round((Date.UTC(2028, d.getMonth(), d.getDate()) - Date.UTC(2028, 0, 1)) / 864e5) % VERSES.length];
   }
 
   function load() {
@@ -795,13 +474,10 @@ const db = initializeFirestore(fbApp, {
   function peekDay(dateIso) { return state.days[dateIso] || []; }
 
   var el = {};
-  ["segWeek","segCal","viewWeek","viewCal","prevWeek","nextWeek","thisWeek","weekLabel",
-   "weeklyTitle","weeklyBadge","weeklyForm","weeklyInput","weeklyList","weeklyEmpty","weeklyHint",
-   "weeklyHead","weeklyFold","weeklyBody",
-   "tabs","dayTitle","dailyForm","dailyInput","carry","carryTitle","carryAll","carryHide","carryList","dailyList","dailyEmpty","dayBadge","openPicker",
-   "prevMonth","nextMonth","thisMonth","monthLabel","calGrid","detailDate","detailBadge",
-   "archList","archEmpty","gotoWeek",
-   "backdrop","sheetTitle","closeSheet","pickLabel","pickList",
+  ["segWeek","segCal","prevWeek","nextWeek","verseText","verseRef","bigNum","bigWhen","leftText","meter","tabs","themeColor",
+   "dayTitle","goToday","viewCal","monthLabel","prevMonth","nextMonth","calGrid",
+   "dailyForm","dailyInput","carry","carryTitle","carryAll","carryHide","carryList","dailyList","dailyEmpty",
+   "weekly","weeklyTitle","weeklyEdit","weeklyChips","weeklyList","weeklyEmpty","weeklyForm","weeklyInput",
    "signInBtn","signOutBtn","acctOn","acctWho","syncText","acctHint",
    "widgetBtn","tokenBack","tokenClose","tokenText","tokenCopy","tokenMsg"
   ].forEach(function (id) { el[id] = document.getElementById(id); });
@@ -1019,7 +695,7 @@ const db = initializeFirestore(fbApp, {
       check.setAttribute("role", "checkbox");
       check.setAttribute("aria-checked", task.done ? "true" : "false");
       check.setAttribute("aria-label", task.text + (task.done ? " 완료 해제" : " 완료 표시"));
-      check.innerHTML = CHECK_SVG;
+      check.innerHTML = "<span>" + CHECK_SVG + "</span>";
       check.addEventListener("click", opts.onToggle);
       li.appendChild(check);
     }
@@ -1028,6 +704,13 @@ const db = initializeFirestore(fbApp, {
     txt.className = "txt";
     txt.textContent = task.text;
     li.appendChild(txt);
+
+    if (opts.at) {
+      var at = document.createElement("span");
+      at.className = "at";
+      at.textContent = opts.at;
+      li.appendChild(at);
+    }
 
     var beginEdit = attachEdit(li, txt, task, opts.onRename);
 
@@ -1050,30 +733,84 @@ const db = initializeFirestore(fbApp, {
     return li;
   }
 
-  /* ---------- 주간 화면 ---------- */
-  function renderWeekNav() {
-    var end = addDays(weekStart, 6);
-    var isNow = sameDay(weekStart, mondayOf(today));
-    el.weekLabel.innerHTML = "";
-    var main = document.createElement("div");
-    main.textContent = fmtMD(weekStart) + " – " + fmtMD(end);
-    var sub = document.createElement("small");
-    sub.textContent = isNow ? "이번 주" : weekStart.getFullYear() + "년";
-    el.weekLabel.appendChild(main);
-    el.weekLabel.appendChild(sub);
-    el.weeklyTitle.textContent = isNow ? "이번 주 할 일" : "이 주의 할 일";
-    el.thisWeek.hidden = isNow && sameDay(addDays(weekStart, selDay), today);
+  /* ---------- 일력 ---------- */
+  function renderSheet() {
+    var d = current(), i = dow(d), v = verseOf(d), list = peekDay(iso(d));
+    var done = list.filter(function (t) { return t.done; }).length;
+    var root = document.documentElement.style;
+    root.setProperty("--paper", PAPER[i]);
+    root.setProperty("--deep", DEEP[i]);
+    el.themeColor.content = PAPER[i];      // 창 제목줄도 오늘 색으로
+
+    el.verseText.textContent = v[0];
+    el.verseRef.textContent = v[1];
+    el.bigNum.textContent = d.getDate();
+    el.bigWhen.innerHTML = "";
+    var year = d.getFullYear() === today.getFullYear() ? "" : d.getFullYear() + "년 ";
+    [year + (d.getMonth() + 1) + "월 ", DAY_NAMES[i] + "요일"].forEach(function (t) {
+      var s = document.createElement("span");
+      s.textContent = t;
+      el.bigWhen.appendChild(s);
+    });
+    el.leftText.textContent = !list.length ? "아직 적은 일이 없어요"
+      : done === list.length ? "다 했어요!" : (list.length - done) + "개 남았어요";
+    el.meter.style.width = (list.length ? done / list.length * 100 : 0) + "%";
   }
 
+  function renderTabs() {
+    el.tabs.innerHTML = "";
+    DAY_NAMES.forEach(function (name, i) {
+      var date = addDays(weekStart, i);
+      var list = peekDay(iso(date));
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tab" + (list.length ? " has-items" : "") + (sameDay(date, today) ? " is-today" : "");
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", i === selDay ? "true" : "false");
+      btn.setAttribute("aria-label", fmtFull(date) + (sameDay(date, today) ? " (오늘)" : "") +
+        (list.length ? " 할 일 " + list.length + "개" : ""));
+      btn.innerHTML = name + '<span class="num">' + date.getDate() + "</span>";
+      btn.addEventListener("click", function () {
+        pick(date);
+        calMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+        rerender();
+      });
+      el.tabs.appendChild(btn);
+    });
+  }
+
+  /* ---------- 이번 주 할 일 ---------- */
   function renderWeekly() {
     var key = iso(weekStart);
     var list = state.weekly[key] || [];      // 렌더만으로 빈 항목을 만들지 않는다
+    if (!list.length) weeklyEditing = false;
 
-    el.weeklyBody.hidden = !weeklyOpen;
-    el.weeklyFold.setAttribute("aria-expanded", weeklyOpen ? "true" : "false");
-    el.weeklyHead.classList.toggle("collapsed", !weeklyOpen);
+    el.weeklyTitle.textContent = sameDay(weekStart, mondayOf(today)) ? "이번 주 할 일" : "이 주의 할 일";
+    el.weeklyEdit.hidden = !list.length;
+    el.weeklyEdit.textContent = weeklyEditing ? "다 고쳤어요" : "고치기";
+    el.weeklyEdit.setAttribute("aria-pressed", weeklyEditing ? "true" : "false");
+    el.weeklyChips.hidden = weeklyEditing || !list.length;
+    el.weeklyList.hidden = !weeklyEditing;
+    el.weeklyEmpty.hidden = list.length > 0;
 
+    // 평소: 눌러서 보고 있는 날짜에 담는다
+    var added = peekDay(iso(current())).map(function (t) { return t.text; });
+    el.weeklyChips.innerHTML = "";
+    list.forEach(function (task) {
+      var inDay = added.indexOf(task.text) !== -1;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.disabled = inDay;
+      b.textContent = (inDay ? "✓ " : "+ ") + task.text;
+      b.setAttribute("aria-label", task.text + (inDay ? " 담았음" : " " + fmtFull(current()) + "에 담기"));
+      b.addEventListener("click", function () { addToDay(task.text); });
+      el.weeklyChips.appendChild(b);
+    });
+
+    // 고치기: 내용 수정과 삭제
     el.weeklyList.innerHTML = "";
+    if (!weeklyEditing) return;
     list.forEach(function (task) {
       el.weeklyList.appendChild(makeItem(task, {
         checkable: false,
@@ -1085,47 +822,31 @@ const db = initializeFirestore(fbApp, {
           rerender();
         },
         onDelete: function () {
-          state.weekly[key] = list.filter(function (t) { return t.id !== task.id; });
+          state.weekly[key] = (state.weekly[key] || []).filter(function (t) { return t.id !== task.id; });
           saveWeekly(key);
           rerender();
         }
       }));
     });
-    el.weeklyEmpty.hidden = list.length > 0;
-    el.weeklyHint.hidden = list.length === 0;
-    el.weeklyBadge.textContent = list.length + "개";
   }
 
-  function renderTabs() {
-    el.tabs.innerHTML = "";
-    DAY_NAMES.forEach(function (name, i) {
-      var date = addDays(weekStart, i);
-      var list = peekDay(iso(date));
-      var doneCount = list.filter(function (t) { return t.done; }).length;
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "tab" +
-        (list.length ? " has-items" : "") +
-        (list.length && doneCount === list.length ? " all-done" : "") +
-        (sameDay(date, today) ? " is-today" : "");
-      btn.setAttribute("role", "tab");
-      btn.setAttribute("aria-selected", i === selDay ? "true" : "false");
-      btn.setAttribute("aria-label", fmtFull(date) + (sameDay(date, today) ? " (오늘)" : ""));
-      btn.innerHTML = name + '<span class="d">' + date.getDate() + '</span><span class="dot"></span>';
-      btn.addEventListener("click", function () { selDay = i; rerender(); });
-      el.tabs.appendChild(btn);
-    });
-  }
-
+  /* ---------- 그날 할 일 ---------- */
   function renderDaily() {
-    var date = addDays(weekStart, selDay);
+    var date = current();
     var key = iso(date);
     var list = peekDay(key);                 // 렌더만으로 빈 항목을 만들지 않는다
+    var isToday = sameDay(date, today);
+
+    el.dayTitle.textContent = (isToday ? "오늘" : fmtMD(date)) + " 할 일";
+    el.goToday.hidden = isToday;
+    el.dailyInput.placeholder = (isToday ? "오늘" : fmtMD(date)) + " 할 일을 적고 엔터";
+    renderCarry(isToday && view === "week");
 
     el.dailyList.innerHTML = "";
     list.forEach(function (task) {
       el.dailyList.appendChild(makeItem(task, {
         checkable: true,
+        at: view === "calendar" && task.done && task.doneAt ? fmtTime(task.doneAt) : "",
         onToggle: function () {
           task.done = !task.done;
           task.doneAt = task.done ? Date.now() : null;
@@ -1140,23 +861,14 @@ const db = initializeFirestore(fbApp, {
           rerender();
         },
         onDelete: function () {
-          state.days[key] = list.filter(function (t) { return t.id !== task.id; });
+          state.days[key] = peekDay(key).filter(function (t) { return t.id !== task.id; });
           saveDay(key);
           rerender();
         }
       }));
     });
-
-    var isToday = sameDay(date, today);
-    el.dayTitle.textContent = (isToday ? "오늘 할 일 · " : "") + fmtFull(date);
-    el.dailyInput.placeholder = (isToday ? "오늘" : fmtFull(date)) + " 할 일을 적고 엔터";
-    renderCarry(isToday);
-
-    el.dailyEmpty.textContent = fmtFull(date) + "에 등록된 할 일이 없어요.";
+    el.dailyEmpty.textContent = isToday ? "오늘 할 일을 적어보세요." : "적어둔 일이 없어요.";
     el.dailyEmpty.hidden = list.length > 0;
-
-    var done = list.filter(function (t) { return t.done; }).length;
-    el.dayBadge.textContent = done + " / " + list.length + " 완료";
   }
 
   /* ---------- 못 끝낸 일 오늘로 옮기기 ---------- */
@@ -1178,23 +890,19 @@ const db = initializeFirestore(fbApp, {
     var ready = authKnown && (!userId || gotSnap.days);
     var list = isToday && ready && !carryHidden() ? unfinished() : [];
     el.carry.hidden = list.length === 0;
-    el.carryTitle.textContent = "지난 " + CARRY_DAYS + "일간 못 끝낸 일 " + list.length + "개";
+    el.carryTitle.textContent = "못 끝낸 일 " + list.length + "개";
     el.carryList.innerHTML = "";
     list.forEach(function (x) {
       var li = document.createElement("li");
-      var t = document.createElement("span");
-      t.className = "t";
-      t.textContent = x.task.text;
-      var from = document.createElement("span");
-      from.className = "from";
-      from.textContent = fmtFull(x.date);
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "carry-btn";
-      b.textContent = "옮기기";
+      b.textContent = x.task.text + " ";
       b.setAttribute("aria-label", x.task.text + " 오늘로 옮기기");
+      var from = document.createElement("small");
+      from.textContent = (x.date.getMonth() + 1) + "/" + x.date.getDate();
+      b.appendChild(from);
       b.addEventListener("click", function () { moveToToday([x]); });
-      li.appendChild(t); li.appendChild(from); li.appendChild(b);
+      li.appendChild(b);
       el.carryList.appendChild(li);
     });
   }
@@ -1215,133 +923,33 @@ const db = initializeFirestore(fbApp, {
     rerender();
   }
 
-  /* ---------- 달력 화면 ---------- */
+  /* ---------- 달력 ---------- */
   function renderCalendar() {
-    el.monthLabel.innerHTML = "";
-    var main = document.createElement("div");
-    main.textContent = calMonth.getFullYear() + "년 " + (calMonth.getMonth() + 1) + "월";
-    el.monthLabel.appendChild(main);
-    el.thisMonth.hidden =
-      calMonth.getFullYear() === today.getFullYear() && calMonth.getMonth() === today.getMonth();
-
+    el.monthLabel.textContent = calMonth.getFullYear() + "년 " + (calMonth.getMonth() + 1) + "월";
     el.calGrid.innerHTML = "";
-    var first = new Date(calMonth.getFullYear(), calMonth.getMonth(), 1);
-    var lead = (first.getDay() + 6) % 7;                 // 월요일 시작이므로 앞쪽 빈 칸 수
-    var daysInMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate();
-    var cells = Math.ceil((lead + daysInMonth) / 7) * 7;
-
-    for (var i = 0; i < cells; i++) {
+    DAY_NAMES.forEach(function (n) {
+      var h = document.createElement("span");
+      h.textContent = n;
+      el.calGrid.appendChild(h);
+    });
+    var lead = dow(calMonth);                // 월요일 시작이므로 앞쪽 빈 칸 수
+    var days = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate();
+    for (var i = 0; i < lead; i++) el.calGrid.appendChild(document.createElement("i"));
+    for (var n = 1; n <= days; n++) (function (date) {
+      var list = peekDay(iso(date));
+      var done = list.filter(function (t) { return t.done; }).length;
       var cell = document.createElement("button");
       cell.type = "button";
-      var dayNum = i - lead + 1;
-      if (dayNum < 1 || dayNum > daysInMonth) {
-        cell.className = "cal-cell pad";
-        cell.disabled = true;
-        el.calGrid.appendChild(cell);
-        continue;
-      }
-      var date = new Date(calMonth.getFullYear(), calMonth.getMonth(), dayNum);
-      var key = iso(date);
-      var list = peekDay(key);
-      var done = list.filter(function (t) { return t.done; }).length;
-
-      var cls = "cal-cell";
-      if (list.length) cls += done === list.length ? " full" : (done > 0 ? " part" : " has");
-      if (sameDay(date, today)) cls += " today";
-      cell.className = cls;
-      cell.setAttribute("aria-selected", key === selCal ? "true" : "false");
+      cell.className = "cal-cell num" + (list.length ? " has" : "") + (sameDay(date, today) ? " today" : "");
+      cell.style.setProperty("--dot", DEEP[dow(date)]);
+      cell.style.setProperty("--dot-soft", PAPER[dow(date)]);
+      cell.setAttribute("aria-selected", iso(date) === selCal ? "true" : "false");
       cell.setAttribute("aria-label", fmtFull(date) +
         (list.length ? " 할 일 " + list.length + "개 중 " + done + "개 완료" : " 기록 없음"));
-      cell.innerHTML = dayNum + '<span class="mark"></span>';
-      (function (k) {
-        cell.addEventListener("click", function () { selCal = k; rerender(); });
-      })(key);
+      cell.innerHTML = date.getDate() + "<i></i>";
+      cell.addEventListener("click", function () { pick(date); rerender(); });
       el.calGrid.appendChild(cell);
-    }
-  }
-
-  function renderArchive() {
-    var list = peekDay(selCal);
-    var date = fromIso(selCal);
-    el.detailDate.textContent = fmtFull(date) + (sameDay(date, today) ? " · 오늘" : "");
-
-    var done = list.filter(function (t) { return t.done; }).length;
-    el.detailBadge.hidden = list.length === 0;
-    el.detailBadge.textContent = done + " / " + list.length + " 완료";
-
-    el.archList.innerHTML = "";
-    // 완료한 일을 위로 올려서 "한 일"이 먼저 보이게 한다
-    list.slice().sort(function (a, b) { return (b.done ? 1 : 0) - (a.done ? 1 : 0); })
-      .forEach(function (task) {
-        var li = document.createElement("li");
-        li.className = task.done ? "" : "undone";
-
-        var mk = document.createElement("span");
-        mk.className = "mk";
-        mk.textContent = task.done ? "✓" : "○";
-        li.appendChild(mk);
-
-        var t = document.createElement("span");
-        t.className = "t";
-        t.textContent = task.text;
-        li.appendChild(t);
-
-        if (task.done && task.doneAt) {
-          var w = document.createElement("span");
-          w.className = "when";
-          w.textContent = fmtTime(task.doneAt);
-          li.appendChild(w);
-        }
-        el.archList.appendChild(li);
-      });
-
-    el.archEmpty.hidden = list.length > 0;
-    el.gotoWeek.hidden = false;
-  }
-
-  /* ---------- 추가 시트 ---------- */
-  function renderPicker() {
-    var date = addDays(weekStart, selDay);
-    var added = peekDay(iso(date)).map(function (t) { return t.text; });
-    var weekly = state.weekly[iso(weekStart)] || [];
-
-    el.sheetTitle.textContent = fmtFull(date) + "에 할 일 추가";
-    el.pickList.innerHTML = "";
-    if (!weekly.length) {
-      el.pickLabel.textContent = "주간 목록에서 선택";
-      var p = document.createElement("p");
-      p.className = "empty";
-      p.textContent = "주간 목록이 비어 있어요. 주간 할 일을 먼저 추가해 보세요.";
-      el.pickList.appendChild(p);
-      return;
-    }
-    el.pickLabel.textContent = "주간 목록에서 선택 (" + weekly.length + "개)";
-
-    weekly.forEach(function (task) {
-      var isAdded = added.indexOf(task.text) !== -1;
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "pick";
-      btn.disabled = isAdded;
-
-      var plus = document.createElement("span");
-      plus.className = "plus";
-      plus.textContent = isAdded ? "✓" : "＋";
-      btn.appendChild(plus);
-
-      var txt = document.createElement("span");
-      txt.textContent = task.text;
-      btn.appendChild(txt);
-
-      if (isAdded) {
-        var tag = document.createElement("span");
-        tag.className = "tag";
-        tag.textContent = "추가됨";
-        btn.appendChild(tag);
-      }
-      btn.addEventListener("click", function () { addToDay(task.text); });
-      el.pickList.appendChild(btn);
-    });
+    })(new Date(calMonth.getFullYear(), calMonth.getMonth(), n));
   }
 
   function addTask(kind, key, task) {
@@ -1355,15 +963,6 @@ const db = initializeFirestore(fbApp, {
     rerender();
   }
 
-  function openSheet() {
-    el.backdrop.hidden = false;
-    document.body.style.overflow = "hidden";
-    renderPicker();
-  }
-  function closeSheet() {
-    el.backdrop.hidden = true;
-    document.body.style.overflow = "";
-  }
   function closeToken() {
     el.tokenBack.hidden = true;
     el.tokenText.value = "";      // 토큰을 화면에 남겨두지 않는다
@@ -1372,38 +971,38 @@ const db = initializeFirestore(fbApp, {
 
   /* ---------- 전체 렌더 ---------- */
   function rerender() {
-    el.viewWeek.hidden = view !== "week";
-    el.viewCal.hidden = view !== "calendar";
-    el.segWeek.setAttribute("aria-selected", view === "week" ? "true" : "false");
-    el.segCal.setAttribute("aria-selected", view === "calendar" ? "true" : "false");
-
-    if (view === "week") {
-      renderWeekNav();
-      renderWeekly();
-      renderTabs();
-      renderDaily();
-    } else {
-      renderCalendar();
-      renderArchive();
-    }
-    if (!el.backdrop.hidden) renderPicker();
+    var week = view === "week";
+    el.viewCal.hidden = week;
+    el.weekly.hidden = !week;
+    el.segWeek.setAttribute("aria-selected", week ? "true" : "false");
+    el.segCal.setAttribute("aria-selected", week ? "false" : "true");
+    renderSheet();
+    renderTabs();
+    renderDaily();
+    if (week) renderWeekly(); else renderCalendar();
   }
 
   /* ---------- 이벤트 ---------- */
   el.segWeek.addEventListener("click", function () { view = "week"; rerender(); });
-  el.segCal.addEventListener("click", function () { view = "calendar"; rerender(); });
-
-  el.weeklyFold.addEventListener("click", function () {
-    weeklyOpen = !weeklyOpen;
-    saveWeeklyOpen();
-    renderWeekly();
+  el.segCal.addEventListener("click", function () {
+    var d = current();
+    view = "calendar";
+    pick(d);
+    calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+    rerender();
   });
 
-  el.prevWeek.addEventListener("click", function () { weekStart = addDays(weekStart, -7); rerender(); });
-  el.nextWeek.addEventListener("click", function () { weekStart = addDays(weekStart, 7); rerender(); });
-  el.thisWeek.addEventListener("click", function () {
-    weekStart = mondayOf(today);
-    selDay = (today.getDay() + 6) % 7;
+  function shiftWeek(n) {
+    var d = addDays(current(), n * 7);
+    pick(d);
+    calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+    rerender();
+  }
+  el.prevWeek.addEventListener("click", function () { shiftWeek(-1); });
+  el.nextWeek.addEventListener("click", function () { shiftWeek(1); });
+  el.goToday.addEventListener("click", function () {
+    pick(today);
+    calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     rerender();
   });
 
@@ -1415,20 +1014,8 @@ const db = initializeFirestore(fbApp, {
     calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1);
     rerender();
   });
-  el.thisMonth.addEventListener("click", function () {
-    calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    selCal = iso(today);
-    rerender();
-  });
 
-  el.gotoWeek.addEventListener("click", function () {
-    var d = fromIso(selCal);
-    weekStart = mondayOf(d);
-    selDay = (d.getDay() + 6) % 7;
-    view = "week";
-    rerender();
-    window.scrollTo(0, 0);
-  });
+  el.weeklyEdit.addEventListener("click", function () { weeklyEditing = !weeklyEditing; rerender(); });
 
   el.weeklyForm.addEventListener("submit", function (e) {
     e.preventDefault();
@@ -1455,15 +1042,9 @@ const db = initializeFirestore(fbApp, {
     rerender();
   });
 
-  el.openPicker.addEventListener("click", openSheet);
-  el.closeSheet.addEventListener("click", closeSheet);
-  el.backdrop.addEventListener("click", function (e) {
-    if (e.target === el.backdrop) closeSheet();
-  });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     if (!el.tokenBack.hidden) closeToken();
-    else if (!el.backdrop.hidden) closeSheet();
   });
 
   // 위젯(Scriptable)이 Firestore 를 읽으려면 갱신 토큰이 필요하다
@@ -1508,12 +1089,8 @@ const db = initializeFirestore(fbApp, {
     if (editing || sameDay(now, today)) return;
     var old = today;
     today = now;
-    if (sameDay(addDays(weekStart, selDay), old)) {
-      weekStart = mondayOf(today);
-      selDay = (today.getDay() + 6) % 7;
-    }
-    if (selCal === iso(old)) {
-      selCal = iso(today);
+    if (sameDay(current(), old)) {
+      pick(today);
       calMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     }
     rerender();
