@@ -162,6 +162,41 @@
   .chip.done { border-color: var(--soft); background: var(--soft); color: var(--dim); text-decoration: line-through; font-weight: 500; }
   .chip .ico { margin-right: 6px; vertical-align: -3px; }
 
+  /* ---- 성경 읽기: 읽은 장만큼 사과가 익는다 ---- */
+  .bible { margin-top: 28px; display: flex; flex-direction: column; gap: 10px; }
+  .bible .head { justify-content: space-between; }
+  .bible .next { margin: 0; font-size: 18px; font-weight: 700; }
+  .bible .where { font-size: 15px; color: var(--dim); }
+  .apples { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px 2px; }
+  .apple { position: relative; height: 50px; display: grid; place-items: center; }
+  .apple svg { width: 46px; height: 48px; fill: none; stroke: var(--dim); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  .apple b { position: absolute; left: 0; right: 0; top: 21px; text-align: center; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--dim); }
+  .apple.next svg { stroke: var(--accent); stroke-width: 2.4; }
+  .apple.next b { color: var(--accent); font-weight: 800; }
+  .apple.read svg { stroke: var(--on-paper); }
+  .apple.read .body { fill: var(--c); }
+  .apple.read .leaf { fill: #8DB87A; }
+  .apple.read b { color: var(--on-paper); font-weight: 700; }
+  @media (prefers-color-scheme: dark) { .apple.read svg { stroke: var(--c); } }
+  .apple.pop svg { animation: pop .4s ease-out; }
+  @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  .plan { display: flex; flex-direction: column; gap: 10px; }
+  .plan h3 { margin: 12px 0 0; font-size: 16px; }
+  .plan h3 small { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--dim); }
+  .plan .chips { gap: 6px; }
+  .plan .chip { min-height: 44px; padding: 6px 14px; border-width: 1.5px; border-color: var(--line); font-size: 15px; font-weight: 500; }
+  .plan .chip[aria-pressed="true"] { background: none; border-color: var(--ink); color: inherit; font-weight: 700; }
+  .plan .chip.full { background: var(--paper); color: var(--on-paper); }
+
+  .note { margin-top: 16px; }
+  .note label { display: block; font-size: 16px; font-weight: 700; }
+  .note textarea {
+    display: block; width: 100%; min-height: 52px; padding: 12px 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0;
+    background: transparent; color: inherit; font: 17px/1.6 "Gowun Batang", "AppleMyungjo", serif; resize: none; overflow: hidden;
+  }
+  .note textarea::placeholder { color: var(--dim); opacity: 1; }
+  .note textarea:focus { outline: none; border-bottom-color: var(--accent); }
+
   /* ---- 구분 (Household / Personal / 조녁컴퍼니) ---- */
   .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .c-home { color: var(--home); } .c-me { color: var(--me); } .c-work { color: var(--work); } .c-none { color: var(--dim); }
@@ -267,7 +302,7 @@
     .text-btn, .carry li button { white-space: nowrap; }
     .carry li button { white-space: normal; }
   }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
@@ -347,6 +382,27 @@
       </div>
     </section>
 
+    <section class="bible" id="bible" aria-labelledby="bibleTitle">
+      <div class="head">
+        <h2 id="bibleTitle">성경 읽기</h2>
+        <span class="where" id="bibleWhere"></span>
+      </div>
+      <div class="head">
+        <p class="next" id="bibleNext" aria-live="polite"></p>
+        <button type="button" class="text-btn" id="bibleGo" hidden></button>
+      </div>
+      <div class="apples" id="apples"></div>
+      <button type="button" class="fold" id="planFold" aria-expanded="false" aria-controls="plan">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg><span>전체 순서 보기</span>
+      </button>
+      <div class="plan" id="plan" hidden></div>
+    </section>
+
+    <section class="note">
+      <label for="noteText" id="noteLabel">오늘의 한 줄</label>
+      <textarea id="noteText" rows="1" maxlength="500" placeholder="○○가 마음에 남았다. 왜냐하면…"></textarea>
+    </section>
+
     <section class="routines" id="routines" hidden>
       <h2>반복하는 일</h2>
       <ul class="list" id="routineList"></ul>
@@ -395,6 +451,7 @@ import {
   deleteDoc as fbDeleteDoc, onSnapshot as fbOnSnapshot, arrayUnion as fbArrayUnion, runTransaction as fbRunTransaction
 } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 import VERSES from "./verses.js";
+import PLAN from "./bible.js";
 
 // 웹 API 키는 공개되어도 되는 식별자다. 실제 보호는 firestore.rules 의 보안 규칙이 한다.
 const firebaseConfig = {
@@ -420,6 +477,7 @@ const db = initializeFirestore(fbApp, {
   var KEY = "weekly-todo-v2";
   var OLD_KEY = "weekly-todo-v1";
   var CARRY_KEY = "weekly-todo-carry-hidden";   // "오늘은 숨기기"를 누른 날짜
+  var SHOW_WEEKLY = false;                      // 이번 주 할 일 목록. 숨겨도 적어둔 내용은 남아 있고, true로 바꾸면 다시 보인다
   var CARRY_DAYS = 7;                           // 못 끝낸 일을 며칠 전까지 찾아볼지
   var CHECK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="3.5,8.5 6.5,11.5 12.5,4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -459,6 +517,7 @@ const db = initializeFirestore(fbApp, {
   /* ---------- 상태 ---------- */
   // 할 일에는 cat(구분), src(담아온 주간 항목 id), rid(반복 id)가 붙을 수 있다
   // routines.all: [{id,text,cat,every,start,upto,skip}]
+  // bible: { "<책>": [{id:"<장>",on:"<읽은 날짜>"}] }, notes: { "<날짜>": [{id:"n",text}] }
   // { version:2, weekly: { "<월요일>": [{id,text}] }, days: { "<날짜>": [{id,text,done,doneAt}] } }
   var state = load();
   if (state.migrated) { delete state.migrated; save(); }   // 이관 결과를 즉시 저장해 둔다
@@ -492,7 +551,7 @@ const db = initializeFirestore(fbApp, {
   }
 
   function load() {
-    var base = { version: 2, weekly: {}, days: {}, routines: {} };
+    var base = { version: 2, weekly: {}, days: {}, routines: {}, bible: {}, notes: {} };
     try {
       var raw = localStorage.getItem(KEY);
       if (raw) {
@@ -500,6 +559,8 @@ const db = initializeFirestore(fbApp, {
         if (s && s.weekly) base.weekly = s.weekly;
         if (s && s.days) base.days = s.days;
         if (s && s.routines) base.routines = s.routines;
+        if (s && s.bible) base.bible = s.bible;
+        if (s && s.notes) base.notes = s.notes;
         return base;
       }
       // 예전 요일 기준(v1) 데이터를 이번 주 날짜로 옮긴다
@@ -543,6 +604,7 @@ const db = initializeFirestore(fbApp, {
    "dayTitle","goToday","viewCal","monthLabel","prevMonth","nextMonth","calGrid",
    "carry","carryTitle","carryAll","carryHide","carryList","dailyList",
    "weekly","weeklyTitle","weeklyEdit","weeklyChips","weeklyList","weeklyEmpty","weeklyForm","weeklyInput","weeklyCats","weeklyFold","weeklyBody","routines","routineList","routineEmpty","toast",
+   "bible","bibleWhere","bibleNext","bibleGo","apples","planFold","plan","noteLabel","noteText",
    "signInBtn","signOutBtn","acctOn","acctWho","syncText","acctHint",
    "widgetBtn","tokenBack","tokenClose","tokenText","tokenCopy","tokenMsg"
   ].forEach(function (id) { el[id] = document.getElementById(id); });
@@ -634,7 +696,7 @@ const db = initializeFirestore(fbApp, {
   }
 
   function consumeSnap(kind, cloudMap, count, meta) {
-    var target = kind;                 // weekly / days / routines
+    var target = kind;                 // weekly / days / routines / bible / notes
     gotSnap[kind] = true;
 
     // 서버 응답을 처음 받은 시점에 클라우드가 비어 있으면, 로그인 전에 쌓아둔 로컬 데이터를 올린다
@@ -684,6 +746,8 @@ const db = initializeFirestore(fbApp, {
     unsubs.push(watch("weekly"));
     unsubs.push(watch("days"));
     unsubs.push(watch("routines"));
+    unsubs.push(watch("bible"));
+    unsubs.push(watch("notes"));
   }
 
   function detachCloud() {
@@ -1206,6 +1270,7 @@ const db = initializeFirestore(fbApp, {
 
   // 지운 일이 주간 목록에서 온 것인지 찾는다. 지난주에서 옮겨온 일도 있으니 그 전 주까지 본다
   function weeklyMatch(key, task) {
+    if (!SHOW_WEEKLY) return null;         // 숨겨둔 동안에는 보이지 않는 목록을 건드리지 않는다
     var mon = mondayOf(fromIso(key)), keys = [iso(mon), iso(addDays(mon, -7))], name = task.text.trim(), i, hit;
     if (task.src) for (var k in state.weekly) if (findById(state.weekly[k], task.src)) return { key: k, id: task.src };
     for (i = 0; i < keys.length; i++) {
@@ -1383,6 +1448,127 @@ const db = initializeFirestore(fbApp, {
     })(new Date(calMonth.getFullYear(), calMonth.getMonth(), n));
   }
 
+  /* ---------- 성경 읽기 ---------- */
+  // 날짜별 계획을 두지 않는다. 안 읽은 첫 장이 늘 "다음"이라, 하루를 쉬어도 같은 장이 그대로 기다린다
+  var BOOKS = [];
+  PLAN.forEach(function (p) {
+    p.books.forEach(function (b) { BOOKS.push({ id: b[0], name: b[1], n: b[2], stage: p.name }); });
+  });
+  var APPLE = '<svg viewBox="0 0 44 46" aria-hidden="true"><path class="body" d="M22 14C17 10 5 9 5 23c0 12 8 20 13 20 2 0 3-1 4-1s2 1 4 1c5 0 13-8 13-20C39 9 27 10 22 14z"/>' +
+    '<path d="M22 14c0-4 1-7 3-10"/><path class="leaf" d="M25 9c2-5 7-6 10-5-1 5-6 7-10 5z"/></svg>';
+  var openBook = null;                       // 펼쳐 둔 책. 없으면 다음에 읽을 책을 보여준다
+  var planOpen = false;
+  var popped = "";                           // 방금 누른 사과만 통통 튄다
+
+  function readOf(book) { return state.bible[book.id] || []; }
+  function unit(book) { return book.id === "psa" ? "편" : "장"; }
+  function nextChapter() {
+    for (var i = 0; i < BOOKS.length; i++) {
+      for (var c = 1; c <= BOOKS[i].n; c++) if (!findById(readOf(BOOKS[i]), String(c))) return { book: BOOKS[i], c: c };
+    }
+    return null;
+  }
+  function toggleChapter(book, c) {
+    var id = String(c);
+    openBook = book;                         // 책을 다 읽어도 다 익은 사과를 볼 수 있게 그대로 둔다
+    if (findById(readOf(book), id)) {
+      state.bible[book.id] = readOf(book).filter(function (x) { return x.id !== id; });
+      save();
+      pushList("bible", book.id, state.bible[book.id]);
+    } else {
+      popped = book.id + id;
+      addTask("bible", book.id, { id: id, on: iso(today) });
+    }
+    rerender();
+    popped = "";
+    var b = el.apples.children[c - 1];       // 다시 그리면서 잃은 포커스를 돌려준다
+    if (b) b.focus({ preventScroll: true });
+  }
+
+  function renderBible() {
+    var next = nextChapter(), book = openBook || (next ? next.book : BOOKS[0]), todayKey = iso(today);
+    var readToday = BOOKS.some(function (b) { return readOf(b).some(function (x) { return x.on === todayKey; }); });
+    var spot = next ? next.book.name + " " + next.c + unit(next.book) : "";
+    el.bibleWhere.textContent = book.name + " " + readOf(book).length + "/" + book.n;
+    el.bibleNext.textContent = !next ? "성경을 다 읽었어요!" : (readToday ? "오늘 읽었어요! 다음은 " : "다음은 ") + spot;
+    el.bibleGo.hidden = !next || next.book === book;
+    el.bibleGo.textContent = next ? next.book.name + " 펴기" : "";
+
+    el.apples.innerHTML = "";
+    for (var n = 1; n <= book.n; n++) (function (c) {
+      var hit = findById(readOf(book), String(c)), b = document.createElement("button");
+      b.type = "button";
+      b.className = "apple" + (hit ? " read" : next && next.book === book && next.c === c ? " next" : "") +
+        (popped === book.id + c ? " pop" : "");
+      if (hit) b.style.setProperty("--c", PAPER[dow(hit.on ? fromIso(hit.on) : today)]);   // 읽은 요일의 색
+      b.setAttribute("aria-pressed", hit ? "true" : "false");
+      b.setAttribute("aria-label", book.name + " " + c + unit(book) + (hit ? " 읽음" : ""));
+      b.innerHTML = APPLE + "<b>" + c + "</b>";
+      b.addEventListener("click", function () { toggleChapter(book, c); });
+      el.apples.appendChild(b);
+    })(n);
+
+    el.planFold.setAttribute("aria-expanded", planOpen ? "true" : "false");
+    el.plan.hidden = !planOpen;
+    el.plan.innerHTML = "";
+    if (!planOpen) return;
+    PLAN.forEach(function (p, i) {
+      var list = BOOKS.filter(function (b) { return b.stage === p.name; }), h = document.createElement("h3"), s = document.createElement("small");
+      var sum = function (f) { return list.reduce(function (a, b) { return a + f(b); }, 0); };
+      h.textContent = (i < PLAN.length - 1 ? i + 1 + ". " : "") + p.name;
+      s.textContent = sum(function (b) { return readOf(b).length; }) + "/" + sum(function (b) { return b.n; });
+      h.appendChild(s);
+      el.plan.appendChild(h);
+      var box = document.createElement("div");
+      box.className = "chips";
+      list.forEach(function (b) {
+        var got = readOf(b).length, c = document.createElement("button");
+        c.type = "button";
+        c.className = "chip" + (got >= b.n ? " full" : "");
+        c.textContent = b.name + (got && got < b.n ? " " + got + "/" + b.n : "");
+        c.setAttribute("aria-pressed", b === book ? "true" : "false");
+        c.addEventListener("click", function () {
+          openBook = b;
+          rerender();
+          el.bible.scrollIntoView({ block: "start" });
+        });
+        box.appendChild(c);
+      });
+      el.plan.appendChild(box);
+    });
+  }
+
+  /* ---------- 한 줄 ---------- */
+  var noteKey = "", noteDirty = false, noteTimer = 0;
+  function noteOf(key) { var n = (state.notes[key] || [])[0]; return n ? n.text : ""; }
+  function saveNote() {
+    clearTimeout(noteTimer);
+    if (!noteDirty) return;
+    var text = el.noteText.value.trim();
+    // 로그인 여부를 알기 전에 저장하면 클라우드 내용에 덮이므로 잠시 기다린다
+    if (!authKnown) { noteTimer = setTimeout(saveNote, 500); return; }
+    noteDirty = false;
+    if (text === noteOf(noteKey)) return;
+    state.notes[noteKey] = text ? [{ id: "n", text: text }] : [];
+    save();
+    pushList("notes", noteKey, state.notes[noteKey]);
+  }
+  function fitNote() {
+    el.noteText.style.height = "auto";
+    el.noteText.style.height = el.noteText.scrollHeight + 2 + "px";
+  }
+  function renderNote() {
+    var key = iso(current());
+    if (key !== noteKey) {
+      saveNote();
+      if (noteDirty) return;                 // 아직 저장하지 못한 글이 있으면 그 날짜를 그대로 둔다
+      noteKey = key;
+      el.noteText.value = noteOf(key);
+    } else if (!noteDirty && el.noteText.value.trim() !== noteOf(key)) el.noteText.value = noteOf(key);
+    el.noteLabel.textContent = (sameDay(current(), today) ? "오늘" : fmtMD(current())) + "의 한 줄";
+    fitNote();
+  }
+
   function addTask(kind, key, task) {
     var map = state[kind];
     if (!map[key]) map[key] = [];
@@ -1409,14 +1595,16 @@ const db = initializeFirestore(fbApp, {
   function rerender() {
     var week = view === "week";
     el.viewCal.hidden = week;
-    el.weekly.hidden = !week;
+    el.weekly.hidden = !week || !SHOW_WEEKLY;
+    el.bible.hidden = !week;
     el.segWeek.setAttribute("aria-selected", week ? "true" : "false");
     el.segCal.setAttribute("aria-selected", week ? "false" : "true");
     renderSheet();
     renderTabs();
     renderDaily();
     el.routines.hidden = week;
-    if (week) renderWeekly(); else { renderCalendar(); renderRoutines(); }
+    renderNote();
+    if (week) { if (SHOW_WEEKLY) renderWeekly(); renderBible(); } else { renderCalendar(); renderRoutines(); }
   }
 
   /* ---------- 이벤트 ---------- */
@@ -1472,6 +1660,21 @@ const db = initializeFirestore(fbApp, {
     el.weeklyInput.focus();
     rerender();
   });
+
+  el.bibleGo.addEventListener("click", function () { openBook = null; rerender(); });
+  el.planFold.addEventListener("click", function () { planOpen = !planOpen; rerender(); });
+
+  el.noteText.addEventListener("input", function () {
+    noteDirty = true;
+    fitNote();
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(saveNote, 800);
+  });
+  el.noteText.addEventListener("blur", saveNote);
+  window.addEventListener("pagehide", saveNote);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) saveNote(); });
+  window.addEventListener("resize", fitNote);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNote);
 
   el.carryAll.addEventListener("click", function () { moveToToday(unfinished()); });
   el.carryHide.addEventListener("click", function () {
